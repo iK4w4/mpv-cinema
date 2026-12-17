@@ -4,40 +4,27 @@
 
 ### Added
 
-- Easy installer for Windows: download `INSTALL-MPV-CINEMA.bat`,
-  run it, answer 5 short questions, then pick mpv in Default
-  Apps. It fetches the latest mpv build and ffmpeg, checks both
-  by size and SHA-256 hash, installs everything to
-  `C:\mpv-cinema`, registers mpv, and adds shortcuts.
-- 64-bit, 32-bit and ARM Windows are detected automatically.
-- Setup questions for what you watch, PC power, screen, sound
-  and subtitles. Answers are saved for updates; `/auto` skips
-  the questions.
-- An uninstaller inside `C:\mpv-cinema`.
+- **Easy installer** — run `INSTALL-MPV-CINEMA.bat`, click Yes, pick mpv in Default Apps. Done.
+- **5 setup questions** — what you watch, PC power, screen, sound, subtitles. Enter = recommended.
+- **Smart setup** — your language for subtitles, anime or movie defaults, auto-upscale on strong PCs, light mode on weak PCs, HDR passthrough, surround or dialogue-first sound.
+- **All Windows types** — 64-bit, 32-bit and ARM detected automatically.
+- **Uninstaller** — inside `C:\mpv-cinema`.
 
 ### Changed
 
-- Config is general now, not tuned to one PC: no NVIDIA-only
-  line, no Japanese-first audio by default, clean scaling for
-  all content, Left/Right seek, subtitles also found in
-  `subs/` folders, interlaced video deinterlaces automatically.
-- HDR has no forced brightness cap: SDR screens tone-map, HDR
-  screens pass through.
-- Low-resolution video gets light debanding automatically.
-- README leads with the easy install; the manual install is
-  still there below it.
+- **General config** — works on any PC now, not tuned to one machine.
+- **Clean scaling** for all content; Left/Right seek, frame-step on `,` and `.`
+- **HDR uncapped** — SDR screens tone-map, HDR screens pass through.
+- **Subtitles** also found in `subs/` folders; interlaced video deinterlaces automatically.
+- **Updating** — just run the installer again. Old install kept as a dated backup, positions and recent files carried over.
 
 ### Fixed
 
-- Surround systems no longer get folded down to stereo when
-  Surround is picked in the installer.
-- Hybrid laptops use the strong graphics card in normal mode
-  and the weak card in battery mode.
+- **Surround sound** no longer folded down to stereo when Surround is picked.
+- **Hybrid laptops** use the strong graphics card normally, the weak card in battery mode.
 
 ## 0.1
 
 ### Added
 
-- First public release: uosc interface, speech waveform,
-  upscaler profiles on keys, auto-profiles for 4K, anime, HDR
-  and 5.1/7.1 downmix.
+- First public release: uosc interface, speech waveform, upscaler profiles on keys, auto-profiles for 4K, anime, HDR and 5.1/7.1 downmix.
