@@ -1,8 +1,10 @@
 # Third-party components
 
 This repository's own files — `mpv.conf`, `input.conf`,
-`profiles.conf`, `script-opts/uosc.conf`, `script-opts/wave.conf`,
-`script-opts/thumbfast.conf`, `scripts/wave.lua`, `README.md` —
+`profiles.conf`, `INSTALL-MPV-CINEMA.bat`, `CHANGELOG.md`,
+`script-opts/uosc.conf`, `script-opts/wave.conf`,
+`script-opts/thumbfast.conf`, `script-opts/memo.conf`,
+`script-opts/console.conf`, `scripts/wave.lua`, `README.md` —
 are MIT licensed (see `LICENSE`).
 
 The following components are bundled under their own licenses
@@ -43,3 +45,4 @@ license notices are kept intact in the files themselves.
   - JetBrains Mono (`fonts/JetBrainsMono-Regular.ttf`) — by
     JetBrains, SIL Open Font License 1.1
   - The uosc fonts above are part of uosc (GPL-3.0).
+

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.1
+
+### Fixed
+
+- **Surround choice** — 5.1/7.1 now really stays surround; the stereo downmix no longer runs.
+- **Dialogue-first** — loudness evening now works on stereo files too, not only 5.1.
+- **Weak-PC choice** — auto-profiles no longer turn debanding and HDR peak computing back on.
+- **Interpolation key `g`** — it switches the sync mode with it, so it actually works.
+- **Installer freshness** — the config and 7-Zip tool are downloaded fresh every run; no stale or pre-planted files are reused.
+- **Installer safety** — download timeouts, hash check fails closed, admin prompt cannot loop, backup and rollback cannot nest folders, patch failures are reported instead of hidden.
+- **Graphics card pick** — full card name is used, and Intel Arc is never picked as the weak card.
+- **Subtitle languages** — 3-letter track codes (fas, chi, por and more) match now.
+- **Docs** — key names in the README match the real bindings; credits list completed.
+
 ## 0.2.0
 
 ### Added

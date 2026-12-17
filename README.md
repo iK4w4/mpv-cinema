@@ -85,7 +85,7 @@ Good to know:
 | **Upscalers on keys** | `Ctrl+1` to `Ctrl+4` apply FSRCNNX, FSRCNNX+, FSRCNNX-Anime or Anime4K. Profiles restore cleanly, so nothing leaks into the next file |
 | **Auto-profiles** | 4K gets clean downscaling, anime folders get debanding, low-resolution video gets light debanding, HDR tone-maps or passes through, 5.1/7.1 folds down to stereo without losing dialogue |
 | **Clean scaling** | EWA Lanczos sharp upscaling, Mitchell downscaling, sigmoid and linear-light scaling for all content by default |
-| **uosc interface** | Dark glass look, cyan accent, nothing stays on screen: every element fades out when the cursor goes idle. OP/ED chapter ranges are coloured on the timeline |
+| **uosc interface** | Dark glass look, cyan accent; controls fade out when the cursor goes idle, the waveform stays. OP/ED chapter ranges are coloured on the timeline |
 | **Sane defaults** | 50% start volume, position saved on quit, subtitles also found in `subs/` folders, interlaced video deinterlaces automatically, anime signs and karaoke placement left untouched |
 | **Dialogue key** | `F1` evens out quiet dialogue and loud effects on any file |
 
@@ -107,22 +107,26 @@ threshold and sample rate live in `script-opts/wave.conf`.
 | `,` / `.` | Frame step back / forward |
 | `d` | Cycle deband |
 | `Ctrl+D` | Auto deinterlace detect |
-| `g` | Toggle interpolation |
+| `g` | Toggle interpolation (smoother pans) |
 | `c` | Clear shaders |
 | `Ctrl+1` / `Ctrl+2` / `Ctrl+3` / `Ctrl+4` | FSRCNNX / FSRCNNX+ / FSRCNNX-Anime / Anime4K |
-| `n` | Cycle denoise shaders |
+| `n` | Cycle denoise shaders (replaces the current shader chain) |
 | `h` | Recent files |
 | `b` | Open file |
-| `Alt+C` | Chapters |
+| `Alt+c` | Chapters |
 | `F1` | Dialogue loudness normalisation |
 | `a` | Toggle audio normalisation |
 | `y` / `Y` | Load / select subtitles |
 | `v` | Show / hide subtitles |
-| `Alt+J` / `Alt+K` | Subtitle size |
+| `Alt+j` / `Alt+k` | Subtitle size |
 | `Z` / `z` | Subtitle delay |
 | `w` | Hide / show waveform |
 | `Alt+Left` / `Alt+Right` | Previous / next speech segment |
 | `/` | Console |
+| Mouse click | Pause / play |
+| Right-click | Menu |
+| Mouse wheel | Seek |
+| `Alt+a` / `Alt+z` / `Alt+x` / `Alt+s` | Audio / subtitle / video / stream menus |
 
 ## Manual install
 
@@ -142,7 +146,7 @@ git clone https://github.com/iK4w4/mpv-cinema.git %APPDATA%\mpv
 `portable_config/` next to `mpv.exe` wins over `%APPDATA%\mpv\`
 if both exist. On Linux/macOS, clone to `~/.config/mpv` instead
 — but remove the Windows-only lines in `mpv.conf`
-(`gpu-api=d3d11`, `gpu-context=d3d11`) first, and set `gpu-api`
+(`gpu-api=d3d11`, `gpu-context=d3d11`, `priority=high`) first, and set `gpu-api`
 to what your system supports.
 
 One warning: do **not** add `scripts/autoload.lua`. It turns one
@@ -172,7 +176,7 @@ already set in `script-opts/uosc.conf`.
   belong in a config repository. Get it from a uosc release if
   you want the in-player update check; everything else works
   without it.
-- `cache/`, `watch_later/` and `script-opts/memo-history.log`
+- `cache/` (including saved positions) and `script-opts/memo-history.log`
   are runtime state and are ignored by git (see `.gitignore`).
 
 ## Feedback
