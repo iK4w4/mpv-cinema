@@ -126,7 +126,7 @@ threshold and sample rate live in `script-opts/wave.conf`.
 | Mouse click | Pause / play |
 | Right-click | Menu |
 | Mouse wheel | Seek |
-| `Alt+a` / `Alt+z` / `Alt+x` / `Alt+s` | Audio / subtitle / video / stream menus |
+| `Alt+a` / `Alt+z` / `Alt+x` / `Alt+s` | File / Audio / Subtitles / Shaders menus |
 
 ## Manual install
 
@@ -146,7 +146,7 @@ git clone https://github.com/iK4w4/mpv-cinema.git %APPDATA%\mpv
 `portable_config/` next to `mpv.exe` wins over `%APPDATA%\mpv\`
 if both exist. On Linux/macOS, clone to `~/.config/mpv` instead
 — but remove the Windows-only lines in `mpv.conf`
-(`gpu-api=d3d11`, `gpu-context=d3d11`, `priority=high`) first, and set `gpu-api`
+(`gpu-api=d3d11`, `gpu-context=d3d11`, `priority=high`, `snap-window=yes`) first, and set `gpu-api`
 to what your system supports.
 
 One warning: do **not** add `scripts/autoload.lua`. It turns one

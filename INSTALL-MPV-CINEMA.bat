@@ -207,6 +207,7 @@ echo.
 echo Step 1 of 5: downloading and checking everything, about 62 MB in total
 if exist "%SETUP_DIR%\downloads-ok.txt" del "%SETUP_DIR%\downloads-ok.txt"
 if exist "%SETUP_DIR%\fail-reason.txt" del "%SETUP_DIR%\fail-reason.txt"
+if exist "%SETUP_DIR%\patch-failed.txt" del "%SETUP_DIR%\patch-failed.txt"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$L = [IO.File]::ReadAllLines($env:SELF); $i = [Array]::IndexOf($L, '::POWERSHELL_BELOW'); $L[($i+1)..($L.Count-1)] | Set-Content ($env:SETUP_DIR + '\setup.ps1'); & ($env:SETUP_DIR + '\setup.ps1')"
 if not exist "%SETUP_DIR%\downloads-ok.txt" goto fail_dl
 
@@ -411,7 +412,7 @@ function Fetch([string]$url, [string]$out, [long]$size, [string]$hash) {
     if (Test-Path $out) { Remove-Item $out -Force }
     foreach ($r in $routes) {
         $cargs = @('-fL', '--connect-timeout', '20', '-o', $out, $url)
-        if ($r) { $cargs = @('-fL', '--proxy', $r, '-o', $out, $url) }
+        if ($r) { $cargs = @('-fL', '--connect-timeout', '20', '--proxy', $r, '-o', $out, $url) }
         & curl.exe @cargs
         if ($LASTEXITCODE -eq 0 -and (Test-Path $out) -and (Get-Item $out).Length -eq $size -and (Test-Hash $out $hash)) { return $true }
     }
@@ -422,7 +423,7 @@ function Fetch-Any([string]$url, [string]$out) {
     if (Test-Path $out) { Remove-Item $out -Force }
     foreach ($r in $routes) {
         $cargs = @('-fL', '--connect-timeout', '20', '-o', $out, $url)
-        if ($r) { $cargs = @('-fL', '--proxy', $r, '-o', $out, $url) }
+        if ($r) { $cargs = @('-fL', '--connect-timeout', '20', '--proxy', $r, '-o', $out, $url) }
         & curl.exe @cargs
         if ($LASTEXITCODE -eq 0 -and (Test-Path $out) -and (Get-Item $out).Length -gt 400000) { return $true }
     }
@@ -455,7 +456,7 @@ function FetchConfig([string]$url, [string]$out) {
     if (Test-Path $out) { Remove-Item $out -Force }
     foreach ($r in $routes) {
         $cargs = @('-fL', '--connect-timeout', '20', '-o', $out, $url)
-        if ($r) { $cargs = @('-fL', '--proxy', $r, '-o', $out, $url) }
+        if ($r) { $cargs = @('-fL', '--connect-timeout', '20', '--proxy', $r, '-o', $out, $url) }
         & curl.exe @cargs
         if ($LASTEXITCODE -eq 0 -and (Test-ConfigZip $out)) { return $true }
         if (Test-Path $out) { Remove-Item $out -Force }
@@ -472,7 +473,7 @@ $ffHash = ''
 $tag = ''
 foreach ($r in $routes) {
     $cargs = @('-sL', '--connect-timeout', '20', '--max-time', '60', '-o', "$dir\release.json", 'https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest')
-    if ($r) { $cargs = @('-sL', '--proxy', $r, '-o', "$dir\release.json", 'https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest') }
+    if ($r) { $cargs = @('-sL', '--connect-timeout', '20', '--max-time', '60', '--proxy', $r, '-o', "$dir\release.json", 'https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest') }
     & curl.exe @cargs
     try {
         $j = Get-Content "$dir\release.json" -Raw | ConvertFrom-Json
@@ -549,7 +550,7 @@ if ($lang -ne 'en') { $slang = $langList + ',en,eng,English' }
 $discrete = ''
 $integrated = ''
 foreach ($g in $gpuNames) {
-    $clean = ($g -replace '\(R\)', '' -replace '\(TM\)', '' -replace '\s+', ' ').Trim()
+    $clean = $g.Trim()
     if (-not $discrete -and $g -match 'NVIDIA|Radeon RX|Intel.*Arc') { $discrete = $clean }
     if (-not $integrated -and $g -match 'Intel' -and $g -notmatch 'Arc') { $integrated = $clean }
     if (-not $integrated -and $g -match 'Radeon.*Graphics') { $integrated = $clean }
@@ -668,13 +669,19 @@ $uninstaller = @(
     'start "" "%TEMP%\uninstall-mpv-cinema.bat"'
     'exit /b'
     ':run'
+    'if /i "%~1"=="/elevated" set "MPV_ELEVATED=1"'
     'openfiles >nul 2>&1'
     'if errorlevel 1 goto elevate'
     'goto admin_ok'
     ':elevate'
+    'if defined MPV_ELEVATED goto no_admin'
     'echo Asking for admin rights, click Yes on the prompt...'
-    'powershell -NoProfile -Command "Start-Process -FilePath $env:SELF -Verb RunAs"'
+    'powershell -NoProfile -Command "Start-Process -FilePath $env:SELF -Verb RunAs -ArgumentList ''/elevated''"'
     'exit /b'
+    ':no_admin'
+    'echo Admin rights could not be confirmed. Right-click this file and choose Run as administrator.'
+    'pause'
+    'exit /b 1'
     ':admin_ok'
     'echo This removes C:\mpv-cinema, its registration and its shortcuts.'
     'echo Dated backup folders are kept.'

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.2
+
+### Fixed
+
+- **Graphics card pick** — the exact card name is written now, so Intel and AMD cards match too, not only NVIDIA.
+- **Proxy downloads** — timeouts on the proxy routes as well, nothing can hang forever.
+- **Installer warnings** — an old failure marker can no longer cause a false warning on a good run.
+- **Uninstaller** — admin prompt cannot loop, same guard as the installer.
+- **Dialogue key `F1`** — same loudness settings as the installer choice, so it toggles it off instead of stacking a second one.
+- **README** — menu keys labelled correctly; Linux note lists every Windows-only line.
+
 ## 0.2.1
 
 ### Fixed
