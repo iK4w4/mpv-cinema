@@ -37,12 +37,14 @@ and run it. Windows 10 or 11, 64-bit, 32-bit and ARM.
 1. Click **Yes** on the admin prompt.
 2. Answer 5 short questions — what you watch, PC power, screen,
    sound, subtitles. Pressing **Enter** takes the recommended
-   answer every time.
+   answer (or your saved answer on updates).
 3. When Default Apps opens at the end, pick **mpv** and click
    **Set default**.
 
 That is all. The installer downloads the latest mpv build and
-ffmpeg (about 62 MB), checks both by size and SHA-256 hash,
+ffmpeg (about 51-62 MB depending on Windows type), plus this
+config and a small 7-Zip tool. Downloads are checked by size,
+and by SHA-256 hash where the release publishes one. It
 installs everything to `C:\mpv-cinema` with this config in
 `portable_config\`, registers mpv for the formats it supports,
 and adds Desktop and Start menu shortcuts.
@@ -60,19 +62,22 @@ Good to know:
   language and evens out dialogue volume; a strong PC upscales
   HD automatically; a weak PC or battery saving switches to
   light scaling and turns the waveform off; an HDR screen gets
-  HDR passthrough; a surround system keeps full 5.1/7.1 instead
-  of the stereo downmix. Your Windows language is used for
-  subtitles automatically.
-- **Any graphics card:** NVIDIA, AMD and Intel are detected.
-  Gaming laptops use the strong card, battery mode uses the
-  weak card.
+  HDR passthrough; a TV setup makes subtitles and on-screen
+  text bigger; a surround system keeps full 5.1/7.1 instead
+  of the stereo downmix; big subtitles or subtitles off by
+  default are one answer away. Your Windows language is used
+  for subtitles automatically.
+- **Graphics card pick:** common NVIDIA, Radeon RX, Intel Arc
+  and integrated cards are detected by exact name. Gaming
+  laptops use the strong card; the weak-PC answer uses the
+  integrated card.
 - **Updating:** run the installer again — your saved answers
   become the defaults, or run it with `/auto` to skip the
   questions entirely. Your old install is moved to a dated
   `C:\mpv-cinema-backup-...` folder and kept, never deleted,
   and your saved playback positions and recent-files list are
   carried over. If anything fails, the old install is put back
-  automatically.
+  automatically in almost every failure case.
 - **Removing:** run `C:\mpv-cinema\UNINSTALL-MPV-CINEMA.bat`.
   Backup folders are kept; delete those yourself.
 
@@ -80,7 +85,7 @@ Good to know:
 
 | | |
 |---|---|
-| **Speech waveform** | A waveform track above the controls, on the same time axis as the timeline. Cyan is speech, grey is silence. It builds itself when a file opens; jump between speech segments with `Alt+Right` / `Alt+Left`, hide it with `w` |
+| **Speech waveform** | A waveform track above the controls, on the same time axis as the timeline. Cyan is speech, grey is silence. It builds itself when a file opens; jump between speech segments with `Alt+RIGHT` / `Alt+LEFT`, hide it with `w` |
 | **Setup questions** | The installer tunes audio and subtitle language, upscaling, HDR, sound and subtitle size to your answers — and remembers them for updates |
 | **Upscalers on keys** | `Ctrl+1` to `Ctrl+4` apply FSRCNNX, FSRCNNX+, FSRCNNX-Anime or Anime4K. Profiles restore cleanly, so nothing leaks into the next file |
 | **Auto-profiles** | 4K gets clean downscaling, anime folders get debanding, low-resolution video gets light debanding, HDR tone-maps or passes through, 5.1/7.1 folds down to stereo without losing dialogue |
@@ -102,11 +107,11 @@ threshold and sample rate live in `script-opts/wave.conf`.
 
 | Key | Action |
 |---|---|
-| `Tab` | Toggle UI |
-| `Left` / `Right` | Seek 10 seconds (frame-step in Anime setup) |
+| `TAB` | Toggle UI |
+| `LEFT` / `RIGHT` | Seek 10 seconds (frame-step in Anime setup) |
 | `,` / `.` | Frame step back / forward |
 | `d` | Cycle deband |
-| `Ctrl+D` | Auto deinterlace detect |
+| `ctrl+d` | Auto deinterlace detect |
 | `g` | Toggle interpolation (smoother pans) |
 | `c` | Clear shaders |
 | `Ctrl+1` / `Ctrl+2` / `Ctrl+3` / `Ctrl+4` | FSRCNNX / FSRCNNX+ / FSRCNNX-Anime / Anime4K |
@@ -120,8 +125,8 @@ threshold and sample rate live in `script-opts/wave.conf`.
 | `v` | Show / hide subtitles |
 | `Alt+j` / `Alt+k` | Subtitle size |
 | `Z` / `z` | Subtitle delay |
-| `w` | Hide / show waveform |
-| `Alt+Left` / `Alt+Right` | Previous / next speech segment |
+| `w` / `W` | Toggle waveform |
+| `Alt+LEFT` / `Alt+RIGHT` | Previous / next speech segment |
 | `/` | Console |
 | Mouse click | Pause / play |
 | Right-click | Menu |
@@ -165,17 +170,19 @@ already set in `script-opts/uosc.conf`.
 | `scripts/uosc/` | uosc 5.13.0 interface |
 | `scripts/thumbfast.lua` | Timeline thumbnails |
 | `scripts/memo.lua` | Recent-files menu (`h`) |
-| `scripts/autodeint.lua` | Automatic deinterlace detection (`Ctrl+D`) |
-| `shaders/` | Only the shaders the profiles actually use |
+| `scripts/autodeint.lua` | Automatic deinterlace detection (`ctrl+d`) |
+| `shaders/` | The shaders the profiles and the denoise key use |
+| `script-opts/` | Settings for uosc, wave, thumbfast, memo and the console |
 | `fonts/` | Subtitle and OSD fonts, uosc icons |
 
 ## Notes
 
-- uosc's self-update needs its `ziggy-windows.exe` helper, which
-  is intentionally not committed — platform binaries do not
-  belong in a config repository. Get it from a uosc release if
-  you want the in-player update check; everything else works
-  without it.
+- uosc's self-update and subtitle download need its
+  `ziggy-windows.exe` helper, which is intentionally not
+  committed — platform binaries do not belong in a config
+  repository. Get it from a uosc release and put it in
+  `scripts/uosc/bin/` if you want those two features;
+  everything else works without it.
 - `cache/` (including saved positions) and `script-opts/memo-history.log`
   are runtime state and are ignored by git (see `.gitignore`).
 
@@ -194,9 +201,11 @@ already set in `script-opts/uosc.conf`.
 - Thumbnails: [thumbfast](https://github.com/po5/thumbfast) and
   recent files: [memo](https://github.com/po5/memo), both by po5
   (MPL-2.0).
-- Shaders: FSRCNNX and SSIM by igv, Anime4K by bloc97,
-  KrigBilateral by Shiandow, nlmeans by an3223 and Clément
-  Bœsch.
+- Shaders: FSRCNNX by igv, Anime4K by bloc97, KrigBilateral
+  and SSIM by Shiandow, nlmeans by an3223 and Clément Bœsch.
+- Deinterlace detection: autodeint, an mpv community script.
+- Fonts: Clear Sans by Intel, JetBrains Mono by JetBrains,
+  plus the uosc icon fonts.
 - Full license details for every bundled piece are in
   [THIRD-PARTY.md](THIRD-PARTY.md) — third-party files keep
   their own licenses.

@@ -11,10 +11,11 @@ title mpv-cinema installer by iK4w4
 ::  - downloads the latest mpv player build by shinchiro
 ::  - downloads ffmpeg from the same release, for waveforms
 ::  - downloads the mpv-cinema config from GitHub
-::  - checks every download by size and SHA-256 hash
+::  - checks downloads by size, and by SHA-256 hash where
+::    the release publishes one
 ::  - installs everything to C:\mpv-cinema
-::  - if your PC has no NVIDIA graphics card, it removes the
-::    NVIDIA-only line from the config so mpv still opens
+::  - picks your graphics card by its exact name, so mpv
+::    uses the right one on hybrid laptops
 ::  - registers mpv for every format it supports
 ::  - adds Desktop and Start menu shortcuts for all users
 ::  - opens Default Apps so one click makes mpv the default
@@ -43,6 +44,13 @@ title mpv-cinema installer by iK4w4
 :: ============================================================
 
 set "SELF=%~f0"
+set "MPV_AUTO="
+set "MPV_ELEVATED="
+set "PREV_content="
+set "PREV_power="
+set "PREV_screen="
+set "PREV_sound="
+set "PREV_subs="
 if /i "%~1"=="/auto" set "MPV_AUTO=1"
 if /i "%~2"=="/elevated" set "MPV_ELEVATED=1"
 set "INSTALL_DIR=C:\mpv-cinema"
@@ -50,19 +58,28 @@ set "SETUP_DIR=%TEMP%\mpv-cinema-setup"
 if not exist "%SETUP_DIR%" mkdir "%SETUP_DIR%"
 
 :: --- Admin check, self elevate ---
-openfiles >nul 2>&1
-if errorlevel 1 goto elevate
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { exit 1 }"
+set "RC=%ERRORLEVEL%"
+if not "%RC%"=="0" goto elevate
 goto admin_ok
 
 :elevate
 if defined MPV_ELEVATED goto no_admin
 echo Asking for admin rights, click Yes on the prompt...
 if defined MPV_AUTO goto elevate_auto
-powershell -NoProfile -Command "Start-Process -FilePath $env:SELF -Verb RunAs -ArgumentList '/x /elevated'"
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "Start-Process -FilePath $env:SELF -Verb RunAs -ArgumentList '/x /elevated'"
+set "RC=%ERRORLEVEL%"
+if not "%RC%"=="0" goto declined
 exit /b
 :elevate_auto
-powershell -NoProfile -Command "Start-Process -FilePath $env:SELF -Verb RunAs -ArgumentList '/auto /elevated'"
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "Start-Process -FilePath $env:SELF -Verb RunAs -ArgumentList '/auto /elevated'"
+set "RC=%ERRORLEVEL%"
+if not "%RC%"=="0" goto declined
 exit /b
+:declined
+echo The admin prompt was declined. Nothing was installed.
+pause
+exit /b 1
 :no_admin
 echo Admin rights could not be confirmed on this PC.
 echo Right-click this file and choose Run as administrator.
@@ -71,8 +88,7 @@ exit /b 1
 
 :admin_ok
 :: --- curl.exe ships with Windows 10 and 11, check it exists ---
-where curl.exe >nul 2>&1
-if errorlevel 1 goto no_curl
+if not exist "%SystemRoot%\System32\curl.exe" goto no_curl
 
 
 :: --- Choices: previous answers become the defaults ---
@@ -90,6 +106,11 @@ if defined PREV_sound set "DEF_SOUND=%PREV_sound%"
 if defined PREV_subs set "DEF_SUBS=%PREV_subs%"
 echo Found your saved choices - Enter keeps them.
 :no_prev
+if not "%DEF_CONTENT%"=="1" if not "%DEF_CONTENT%"=="2" if not "%DEF_CONTENT%"=="3" set "DEF_CONTENT=1"
+if not "%DEF_POWER%"=="1" if not "%DEF_POWER%"=="2" if not "%DEF_POWER%"=="3" set "DEF_POWER=1"
+if not "%DEF_SCREEN%"=="1" if not "%DEF_SCREEN%"=="2" if not "%DEF_SCREEN%"=="3" set "DEF_SCREEN=1"
+if not "%DEF_SOUND%"=="1" if not "%DEF_SOUND%"=="2" if not "%DEF_SOUND%"=="3" set "DEF_SOUND=1"
+if not "%DEF_SUBS%"=="1" if not "%DEF_SUBS%"=="2" if not "%DEF_SUBS%"=="3" set "DEF_SUBS=1"
 if defined MPV_AUTO goto auto_choices
 
 echo.
@@ -182,7 +203,8 @@ if /i "%PROCESSOR_ARCHITEW6432%"=="ARM64" set "MPV_ARCH=aarch64"
 
 :: --- Dated backup folder name, locale-proof ---
 set "STAMP="
-powershell -NoProfile -Command "(Get-Date -Format yyyyMMdd-HHmmss) | Set-Content ($env:SETUP_DIR + '\stamp.txt')"
+if exist "%SETUP_DIR%\stamp.txt" del "%SETUP_DIR%\stamp.txt"
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "(Get-Date -Format yyyyMMdd-HHmmss) | Set-Content ($env:SETUP_DIR + '\stamp.txt')"
 if exist "%SETUP_DIR%\stamp.txt" set /p STAMP=<"%SETUP_DIR%\stamp.txt"
 set "BACKUP_DIR=C:\mpv-cinema-backup"
 if not "%STAMP%"=="" set "BACKUP_DIR=C:\mpv-cinema-backup-%STAMP%"
@@ -190,6 +212,7 @@ if exist "%BACKUP_DIR%" set "BACKUP_DIR=%BACKUP_DIR%-2"
 if exist "%BACKUP_DIR%" set "BACKUP_DIR=%BACKUP_DIR%-3"
 if exist "%BACKUP_DIR%" set "BACKUP_DIR=%BACKUP_DIR%-4"
 if exist "%BACKUP_DIR%" set "BACKUP_DIR=%BACKUP_DIR%-5"
+if exist "%INSTALL_DIR%" if exist "%BACKUP_DIR%" goto backup_taken
 set "HAD_OLD="
 
 echo.
@@ -208,13 +231,19 @@ echo Step 1 of 5: downloading and checking everything, about 62 MB in total
 if exist "%SETUP_DIR%\downloads-ok.txt" del "%SETUP_DIR%\downloads-ok.txt"
 if exist "%SETUP_DIR%\fail-reason.txt" del "%SETUP_DIR%\fail-reason.txt"
 if exist "%SETUP_DIR%\patch-failed.txt" del "%SETUP_DIR%\patch-failed.txt"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$L = [IO.File]::ReadAllLines($env:SELF); $i = [Array]::IndexOf($L, '::POWERSHELL_BELOW'); $L[($i+1)..($L.Count-1)] | Set-Content ($env:SETUP_DIR + '\setup.ps1'); & ($env:SETUP_DIR + '\setup.ps1')"
+if exist "%SETUP_DIR%\install-info.txt" del "%SETUP_DIR%\install-info.txt"
+if exist "%SETUP_DIR%\mpv-cinema-choices.txt" del "%SETUP_DIR%\mpv-cinema-choices.txt"
+if exist "%SETUP_DIR%\UNINSTALL-MPV-CINEMA.bat" del "%SETUP_DIR%\UNINSTALL-MPV-CINEMA.bat"
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "$L = [IO.File]::ReadAllLines($env:SELF); $i = [Array]::IndexOf($L, '::POWERSHELL_BELOW'); if ($i -lt 0) { exit 1 }; $L[($i+1)..($L.Count-1)] | Set-Content ($env:SETUP_DIR + '\setup.ps1'); & ($env:SETUP_DIR + '\setup.ps1')"
 if not exist "%SETUP_DIR%\downloads-ok.txt" goto fail_dl
+if not exist "%SETUP_DIR%\UNINSTALL-MPV-CINEMA.bat" goto fail_dl
+if not exist "%SETUP_DIR%\mpv-cinema-choices.txt" goto fail_dl
+if not exist "%SETUP_DIR%\install-info.txt" goto fail_dl
 
 :: --- Step 2: install the files ---
 echo Step 2 of 5: installing to C:\mpv-cinema
-powershell -NoProfile -Command "Get-Process mpv -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq ($env:INSTALL_DIR + '\mpv.exe') } | Stop-Process -Force"
-ping -n 2 127.0.0.1 >nul
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "Get-Process mpv -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq ($env:INSTALL_DIR + '\mpv.exe') } | Stop-Process -Force"
+"%SystemRoot%\System32\ping.exe" -n 2 127.0.0.1 >nul
 if not exist "%INSTALL_DIR%" goto no_old
 move "%INSTALL_DIR%" "%BACKUP_DIR%" >nul
 if exist "%INSTALL_DIR%" goto fail_move
@@ -226,13 +255,14 @@ if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
 if errorlevel 1 goto bad_mpv
 if not exist "%INSTALL_DIR%\mpv.exe" goto bad_mpv
 if not exist "%INSTALL_DIR%\mpv.com" goto bad_mpv
-if not exist "%SETUP_DIR%\ffx" mkdir "%SETUP_DIR%\ffx"
+if exist "%SETUP_DIR%\ffx" rd /s /q "%SETUP_DIR%\ffx"
+mkdir "%SETUP_DIR%\ffx"
 "%SETUP_DIR%\7zr.exe" x -y -o"%SETUP_DIR%\ffx" "%SETUP_DIR%\ffmpeg.7z" >nul
 if errorlevel 1 goto bad_ff
 copy /y "%SETUP_DIR%\ffx\ffmpeg.exe" "%INSTALL_DIR%\ffmpeg.exe" >nul
 if not exist "%INSTALL_DIR%\ffmpeg.exe" goto bad_ff
 if not exist "%INSTALL_DIR%\portable_config" mkdir "%INSTALL_DIR%\portable_config"
-xcopy /E /Y /Q "%SETUP_DIR%\cfg\mpv-cinema-main\*" "%INSTALL_DIR%\portable_config\" >nul
+"%SystemRoot%\System32\xcopy.exe" /E /Y /Q "%SETUP_DIR%\cfg\mpv-cinema-main\*" "%INSTALL_DIR%\portable_config\" >nul
 if errorlevel 1 goto fail_install
 if not exist "%INSTALL_DIR%\portable_config\mpv.conf" goto fail_install
 if not exist "%INSTALL_DIR%\portable_config\scripts\uosc\main.lua" goto fail_install
@@ -240,20 +270,24 @@ if not exist "%INSTALL_DIR%\portable_config\shaders\F8.glsl" goto fail_install
 if not exist "%INSTALL_DIR%\portable_config\fonts\uosc_icons.otf" goto fail_install
 if not exist "%INSTALL_DIR%\portable_config\input.conf" goto fail_install
 if not exist "%INSTALL_DIR%\portable_config\profiles.conf" goto fail_install
-if not exist "%INSTALL_DIR%\portable_config\scripts\wave.lua" goto fail_install
+if "%CHOICE_POWER%"=="2" if not exist "%INSTALL_DIR%\portable_config\scripts\wave.lua.disabled" goto fail_install
+if not "%CHOICE_POWER%"=="2" if not exist "%INSTALL_DIR%\portable_config\scripts\wave.lua" goto fail_install
 if exist "%INSTALL_DIR%\portable_config\README.md" del "%INSTALL_DIR%\portable_config\README.md"
 if exist "%INSTALL_DIR%\portable_config\.gitignore" del "%INSTALL_DIR%\portable_config\.gitignore"
 if exist "%INSTALL_DIR%\portable_config\INSTALL-MPV-CINEMA.bat" del "%INSTALL_DIR%\portable_config\INSTALL-MPV-CINEMA.bat"
 if exist "%INSTALL_DIR%\portable_config\CHANGELOG.md" del "%INSTALL_DIR%\portable_config\CHANGELOG.md"
+if exist "%INSTALL_DIR%\portable_config\AUDIT.md" del "%INSTALL_DIR%\portable_config\AUDIT.md"
 if exist "%SETUP_DIR%\UNINSTALL-MPV-CINEMA.bat" copy /y "%SETUP_DIR%\UNINSTALL-MPV-CINEMA.bat" "%INSTALL_DIR%\UNINSTALL-MPV-CINEMA.bat" >nul
 if exist "%SETUP_DIR%\install-info.txt" copy /y "%SETUP_DIR%\install-info.txt" "%INSTALL_DIR%\install-info.txt" >nul
 if exist "%SETUP_DIR%\mpv-cinema-choices.txt" copy /y "%SETUP_DIR%\mpv-cinema-choices.txt" "%INSTALL_DIR%\mpv-cinema-choices.txt" >nul
+if not exist "%INSTALL_DIR%\UNINSTALL-MPV-CINEMA.bat" goto fail_install
+if not exist "%INSTALL_DIR%\mpv-cinema-choices.txt" goto fail_install
 
 :: --- Carry over saved positions and recent files from the old install ---
 if not defined HAD_OLD goto no_restore
 if not exist "%BACKUP_DIR%\portable_config\cache\watch_later" goto no_watch
 if not exist "%INSTALL_DIR%\portable_config\cache\watch_later" mkdir "%INSTALL_DIR%\portable_config\cache\watch_later"
-xcopy /E /Y /Q "%BACKUP_DIR%\portable_config\cache\watch_later\*" "%INSTALL_DIR%\portable_config\cache\watch_later\" >nul
+"%SystemRoot%\System32\xcopy.exe" /E /Y /Q "%BACKUP_DIR%\portable_config\cache\watch_later\*" "%INSTALL_DIR%\portable_config\cache\watch_later\" >nul
 echo Saved playback positions carried over
 :no_watch
 if not exist "%BACKUP_DIR%\portable_config\script-opts\memo-history.log" goto no_restore
@@ -265,13 +299,14 @@ echo Recent-files list carried over
 :: --- Step 3: prove the new mpv actually runs on this PC ---
 echo Step 3 of 5: checking mpv runs on this PC
 "%INSTALL_DIR%\mpv.com" --version > "%SETUP_DIR%\version.txt" 2>&1
-if errorlevel 1 goto fail_run
+set "RC=%ERRORLEVEL%"
+if not "%RC%"=="0" goto fail_run
 type "%SETUP_DIR%\version.txt"
 
 :: --- Step 4: register mpv for all its formats ---
 echo Step 4 of 5: registering mpv
 if not exist "%INSTALL_DIR%\installer\mpv-install.bat" goto no_register
-cmd /c "%INSTALL_DIR%\installer\mpv-install.bat" /u <nul
+"%SystemRoot%\System32\cmd.exe" /c "%INSTALL_DIR%\installer\mpv-install.bat" /u <nul
 if errorlevel 1 echo Warning: registration reported a problem. Shortcuts still work.
 goto registered
 :no_register
@@ -281,9 +316,9 @@ echo You can still open videos with the Desktop shortcut.
 
 :: --- Step 5: shortcuts for all users, clean temp files ---
 echo Step 5 of 5: finishing up
-powershell -NoProfile -Command "$w = New-Object -COM WScript.Shell; $s = $w.CreateShortcut($env:PUBLIC + '\Desktop\mpv-cinema.lnk'); $s.TargetPath = 'C:\mpv-cinema\mpv.exe'; $s.WorkingDirectory = 'C:\mpv-cinema'; $s.IconLocation = 'C:\mpv-cinema\installer\mpv-icon.ico'; $s.Save(); $t = $w.CreateShortcut($env:ProgramData + '\Microsoft\Windows\Start Menu\Programs\mpv-cinema.lnk'); $t.TargetPath = 'C:\mpv-cinema\mpv.exe'; $t.WorkingDirectory = 'C:\mpv-cinema'; $t.IconLocation = 'C:\mpv-cinema\installer\mpv-icon.ico'; $t.Save()"
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "$w = New-Object -COM WScript.Shell; $s = $w.CreateShortcut($env:PUBLIC + '\Desktop\mpv-cinema.lnk'); $s.TargetPath = 'C:\mpv-cinema\mpv.exe'; $s.WorkingDirectory = 'C:\mpv-cinema'; $s.IconLocation = 'C:\mpv-cinema\installer\mpv-icon.ico'; $s.Save(); $t = $w.CreateShortcut($env:ProgramData + '\Microsoft\Windows\Start Menu\Programs\mpv-cinema.lnk'); $t.TargetPath = 'C:\mpv-cinema\mpv.exe'; $t.WorkingDirectory = 'C:\mpv-cinema'; $t.IconLocation = 'C:\mpv-cinema\installer\mpv-icon.ico'; $t.Save()"
 if exist "%SETUP_DIR%\patch-failed.txt" echo Warning: your choices could not be fully applied. Balanced defaults are in use.
-ie4uinit.exe -show >nul 2>&1
+"%SystemRoot%\System32\ie4uinit.exe" -show >nul 2>&1
 if exist "%SETUP_DIR%" rd /s /q "%SETUP_DIR%"
 
 echo.
@@ -307,6 +342,12 @@ echo.
 pause
 exit /b 0
 
+:backup_taken
+echo Too many dated backup folders already exist.
+echo Rename or delete one C:\mpv-cinema-backup folder, then run this file again.
+echo Nothing was changed.
+pause
+exit /b 1
 :no_curl
 echo.
 echo curl.exe was not found. It ships with Windows 10 and 11.
@@ -351,7 +392,10 @@ echo removed, so running this file again downloads it fresh.
 goto rollback
 
 :rollback
-if not defined HAD_OLD goto rollback_done
+if defined HAD_OLD goto rollback_old
+if exist "%INSTALL_DIR%" rd /s /q "%INSTALL_DIR%"
+goto rollback_done
+:rollback_old
 if not exist "%BACKUP_DIR%" goto rollback_done
 if exist "%INSTALL_DIR%" rd /s /q "%INSTALL_DIR%"
 if exist "%INSTALL_DIR%" goto rollback_stuck
@@ -377,7 +421,7 @@ function Fail-Reason([string]$text) {
     [IO.File]::WriteAllText("$dir\fail-reason.txt", $text)
 }
 $free = (Get-PSDrive -Name C).Free
-if ($free -and $free -lt 524288000) {
+if ($null -ne $free -and $free -lt 524288000) {
     Fail-Reason 'Not enough free space on drive C. Free at least 500 MB, then run this file again.'
     return
 }
@@ -385,7 +429,9 @@ $proxy = ''
 $k = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'
 if ($k.ProxyEnable -eq 1 -and $k.ProxyServer) {
     $proxy = [string]$k.ProxyServer
-    if ($proxy -match 'https=([^;]+)') { $proxy = $Matches[1] }
+    if ($proxy -match '(?:^|;)https=([^;]+)') { $proxy = $Matches[1] }
+    elseif ($proxy -match '(?:^|;)http=([^;]+)') { $proxy = $Matches[1] }
+    elseif ($proxy -match '=') { $proxy = '' }
 }
 $routes = @('')
 if ($proxy) { $routes += $proxy }
@@ -404,16 +450,18 @@ function Fetch([string]$url, [string]$out, [long]$size, [string]$hash) {
         if ($have -eq $size) { Remove-Item $out -Force }
     }
     foreach ($r in $routes) {
-        $cargs = @('-fL', '--connect-timeout', '20', '-C', '-', '-o', $out, $url)
-        if ($r) { $cargs = @('-fL', '--connect-timeout', '20', '-C', '-', '--proxy', $r, '-o', $out, $url) }
-        & curl.exe @cargs
+        $cargs = @('-fL', '--connect-timeout', '20', '--speed-limit', '1024', '--speed-time', '60', '-C', '-', '-o', $out, $url)
+        if ($r) { $cargs = @('-fL', '--connect-timeout', '20', '--speed-limit', '1024', '--speed-time', '60', '-C', '-', '--proxy', $r, '-o', $out, $url) }
+        $global:LASTEXITCODE = 1
+        & "$env:SystemRoot\System32\curl.exe" @cargs
         if ($LASTEXITCODE -eq 0 -and (Test-Path $out) -and (Get-Item $out).Length -eq $size -and (Test-Hash $out $hash)) { return $true }
     }
     if (Test-Path $out) { Remove-Item $out -Force }
     foreach ($r in $routes) {
-        $cargs = @('-fL', '--connect-timeout', '20', '-o', $out, $url)
-        if ($r) { $cargs = @('-fL', '--connect-timeout', '20', '--proxy', $r, '-o', $out, $url) }
-        & curl.exe @cargs
+        $cargs = @('-fL', '--connect-timeout', '20', '--speed-limit', '1024', '--speed-time', '60', '-o', $out, $url)
+        if ($r) { $cargs = @('-fL', '--connect-timeout', '20', '--speed-limit', '1024', '--speed-time', '60', '--proxy', $r, '-o', $out, $url) }
+        $global:LASTEXITCODE = 1
+        & "$env:SystemRoot\System32\curl.exe" @cargs
         if ($LASTEXITCODE -eq 0 -and (Test-Path $out) -and (Get-Item $out).Length -eq $size -and (Test-Hash $out $hash)) { return $true }
     }
     if (Test-Path $out) { Remove-Item $out -Force }
@@ -422,15 +470,18 @@ function Fetch([string]$url, [string]$out, [long]$size, [string]$hash) {
 function Fetch-Any([string]$url, [string]$out) {
     if (Test-Path $out) { Remove-Item $out -Force }
     foreach ($r in $routes) {
-        $cargs = @('-fL', '--connect-timeout', '20', '-o', $out, $url)
-        if ($r) { $cargs = @('-fL', '--connect-timeout', '20', '--proxy', $r, '-o', $out, $url) }
-        & curl.exe @cargs
+        $cargs = @('-fL', '--connect-timeout', '20', '--speed-limit', '1024', '--speed-time', '60', '-o', $out, $url)
+        if ($r) { $cargs = @('-fL', '--connect-timeout', '20', '--speed-limit', '1024', '--speed-time', '60', '--proxy', $r, '-o', $out, $url) }
+        $global:LASTEXITCODE = 1
+        & "$env:SystemRoot\System32\curl.exe" @cargs
         if ($LASTEXITCODE -eq 0 -and (Test-Path $out) -and (Get-Item $out).Length -gt 400000) { return $true }
     }
     if (Test-Path $out) { Remove-Item $out -Force }
     return $false
 }
 function Test-SevenZip([string]$file) {
+    if (-not (Test-Path "$dir\7zr.exe")) { return $false }
+    $global:LASTEXITCODE = 1
     & "$dir\7zr.exe" t $file | Out-Null
     return ($LASTEXITCODE -eq 0)
 }
@@ -455,9 +506,10 @@ function Test-ConfigZip([string]$zip) {
 function FetchConfig([string]$url, [string]$out) {
     if (Test-Path $out) { Remove-Item $out -Force }
     foreach ($r in $routes) {
-        $cargs = @('-fL', '--connect-timeout', '20', '-o', $out, $url)
-        if ($r) { $cargs = @('-fL', '--connect-timeout', '20', '--proxy', $r, '-o', $out, $url) }
-        & curl.exe @cargs
+        $cargs = @('-fL', '--connect-timeout', '20', '--speed-limit', '1024', '--speed-time', '60', '-o', $out, $url)
+        if ($r) { $cargs = @('-fL', '--connect-timeout', '20', '--speed-limit', '1024', '--speed-time', '60', '--proxy', $r, '-o', $out, $url) }
+        $global:LASTEXITCODE = 1
+        & "$env:SystemRoot\System32\curl.exe" @cargs
         if ($LASTEXITCODE -eq 0 -and (Test-ConfigZip $out)) { return $true }
         if (Test-Path $out) { Remove-Item $out -Force }
     }
@@ -472,14 +524,17 @@ $mpvHash = ''
 $ffHash = ''
 $tag = ''
 foreach ($r in $routes) {
-    $cargs = @('-sL', '--connect-timeout', '20', '--max-time', '60', '-o', "$dir\release.json", 'https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest')
-    if ($r) { $cargs = @('-sL', '--connect-timeout', '20', '--max-time', '60', '--proxy', $r, '-o', "$dir\release.json", 'https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest') }
-    & curl.exe @cargs
+    if (Test-Path "$dir\release.json") { Remove-Item "$dir\release.json" -Force }
+    $cargs = @('-sL', '--connect-timeout', '20', '--speed-limit', '1024', '--speed-time', '60', '--max-time', '60', '-o', "$dir\release.json", 'https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest')
+    if ($r) { $cargs = @('-sL', '--connect-timeout', '20', '--speed-limit', '1024', '--speed-time', '60', '--max-time', '60', '--proxy', $r, '-o', "$dir\release.json", 'https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest') }
+    $global:LASTEXITCODE = 1
+    & "$env:SystemRoot\System32\curl.exe" @cargs
+    if ($LASTEXITCODE -ne 0) { continue }
     try {
         $j = Get-Content "$dir\release.json" -Raw | ConvertFrom-Json
-        $m = $j.assets | Where-Object { $_.name -match ('^mpv-' + $arch + '-[0-9]') } | Select-Object -First 1
-        $f = $j.assets | Where-Object { $_.name -match ('^ffmpeg-' + $arch + '-git-') } | Select-Object -First 1
-        if ($m -and $f) {
+        $m = $j.assets | Where-Object { $_.name -match ('^mpv-' + $arch + '-[0-9].*\.7z$') } | Select-Object -First 1
+        $f = $j.assets | Where-Object { $_.name -match ('^ffmpeg-' + $arch + '-git-.*\.7z$') } | Select-Object -First 1
+        if ($m -and $f -and $m.digest -and $f.digest) {
             $mpvUrl = [string]$m.browser_download_url
             $mpvSize = [long]$m.size
             $mpvHash = ([string]$m.digest) -replace '^sha256:', ''
@@ -542,19 +597,25 @@ $choiceSubs = Choice $env:CHOICE_SUBS
 $lang = 'en'
 try { $lang = (Get-UICulture).TwoLetterISOLanguageName.ToLower() } catch { }
 if ($lang -notmatch '^[a-z]{2}$') { $lang = 'en' }
-$variants = @{ fa='fa,fas,per'; zh='zh,chi,zho'; pt='pt,por'; es='es,spa'; fr='fr,fra,fre'; de='de,deu,ger'; ja='ja,jpn'; ko='ko,kor'; ar='ar,ara'; ru='ru,rus'; tr='tr,tur'; hi='hi,hin'; ur='ur,urd'; he='he,heb'; it='it,ita'; nl='nl,nld,dut'; pl='pl,pol'; sv='sv,swe'; uk='uk,ukr'; id='id,ind'; vi='vi,vie'; th='th,tha' }
+$variants = @{ fa='fa,fas,per'; zh='zh,chi,zho'; pt='pt,por'; es='es,spa'; fr='fr,fra,fre'; de='de,deu,ger'; ja='ja,jpn'; ko='ko,kor'; ar='ar,ara'; ru='ru,rus'; tr='tr,tur'; hi='hi,hin'; ur='ur,urd'; he='he,heb'; it='it,ita'; nl='nl,nld,dut'; pl='pl,pol'; sv='sv,swe'; uk='uk,ukr'; id='id,ind'; vi='vi,vie'; th='th,tha'; nb='nb,nob,nor'; nn='nn,nno,nor'; no='no,nor,nob'; cs='cs,ces,cze'; da='da,dan'; el='el,ell,gre'; fi='fi,fin'; hu='hu,hun'; ro='ro,ron,rum'; bg='bg,bul'; hr='hr,hrv'; sr='sr,srp'; sk='sk,slk,slo'; sl='sl,slv'; lt='lt,lit'; lv='lv,lav'; et='et,est'; ms='ms,msa,may'; ps='ps,pus'; bn='bn,ben' }
 $langList = $lang
 if ($variants.ContainsKey($lang)) { $langList = $variants[$lang] }
 $slang = 'en,eng,English'
 if ($lang -ne 'en') { $slang = $langList + ',en,eng,English' }
 $discrete = ''
+$arcCard = ''
 $integrated = ''
 foreach ($g in $gpuNames) {
+    $clean = ''
+    if (-not $g) { continue }
     $clean = $g.Trim()
-    if (-not $discrete -and $g -match 'NVIDIA|Radeon RX|Intel.*Arc') { $discrete = $clean }
-    if (-not $integrated -and $g -match 'Intel' -and $g -notmatch 'Arc') { $integrated = $clean }
+    if (-not $clean) { continue }
+    if (-not $discrete -and $g -match 'NVIDIA|Radeon RX') { $discrete = $clean }
+    if (-not $arcCard -and $g -match 'Intel.*Arc.*[AB][0-9]') { $arcCard = $clean }
+    if (-not $integrated -and $g -match 'Intel' -and $g -notmatch 'Arc.*[AB][0-9]') { $integrated = $clean }
     if (-not $integrated -and $g -match 'Radeon.*Graphics') { $integrated = $clean }
 }
+if (-not $discrete) { $discrete = $arcCard }
 $adapter = ''
 if ($choicePower -eq '2') { $adapter = $integrated } else { $adapter = $discrete }
 $adapterNote = 'none added, mpv picks the card'
@@ -587,10 +648,10 @@ if ($ok) {
             $block += 'osd-font-size=36'
         }
         if ($choiceSound -eq '2') { $block += 'audio-channels=auto' }
-        if ($choiceSound -eq '3' -or $choiceContent -eq '3') { $block += 'af=lavfi=[loudnorm=I=-16:TP=-2:LRA=11]' }
+        if (($choiceSound -eq '3' -or $choiceContent -eq '3') -and $choiceSound -ne '2') { $block += 'af=lavfi=[loudnorm=I=-16:TP=-2:LRA=11]' }
         if ($choiceSubs -eq '2') {
             $block += 'sub-font-size=64'
-            $block += 'sub-border-size=3.5'
+            $block += 'sub-outline-size=3.5'
             $block += "sub-back-color='#80000000'"
         }
         if ($choiceSubs -eq '3') { $block += 'sub-visibility=no' }
@@ -598,7 +659,6 @@ if ($ok) {
         $prof = "$cfgDir\profiles.conf"
         $plines = [IO.File]::ReadAllLines($prof)
         $plines = @($plines | Where-Object { $_ -notmatch '^target-(trc|peak)=' })
-        $loud = ($choiceSound -eq '3') -or ($choiceContent -eq '3' -and $choiceSound -eq '1')
         $plines = @(foreach ($line in $plines) {
             if ($choiceSound -eq '2' -and $line -eq '[Downmix-Audio-5.1]') { '[Downmix-Audio-5.1-Off]' }
             elseif ($choiceSound -eq '2' -and $line -match '^profile-cond=.*channel-count') { '# ' + $line }
@@ -614,7 +674,7 @@ if ($ok) {
             $plines += ''
             $plines += '[Auto-Upscale]'
             $plines += '# Strong PC choice: upscale anything below your screen size.'
-            $plines += 'profile-cond=(height > 0 and height <= 1080 and get("display-height", 0) > height)'
+            $plines += 'profile-cond=(height > 0 and height <= 1080 and width < 3840 and get("display-height", 0) > height)'
             $plines += 'profile-restore=copy-equal'
             $plines += ('glsl-shaders="' + $shader + '"')
             $plines += 'linear-downscaling=no'
@@ -630,7 +690,7 @@ if ($ok) {
         })
         [IO.File]::WriteAllLines($inp, [string[]]$ilines, (New-Object Text.UTF8Encoding $false))
         if ($choicePower -eq '2' -and (Test-Path "$cfgDir\scripts\wave.lua")) {
-            Move-Item "$cfgDir\scripts\wave.lua" "$cfgDir\scripts\wave.lua.disabled" -Force
+            Move-Item "$cfgDir\scripts\wave.lua" "$cfgDir\scripts\wave.lua.disabled" -Force -ErrorAction Stop
             $waveNote = 'off, weak PC choice'
         }
     } catch { $adapterNote = 'choices could not be applied, balanced defaults kept'; try { [IO.File]::WriteAllText("$dir\patch-failed.txt", 'patch failed') } catch { } }
@@ -664,19 +724,26 @@ $uninstaller = @(
     'setlocal enableextensions'
     'title Uninstall mpv-cinema'
     'set "SELF=%~f0"'
-    'if /i "%~f0"=="%TEMP%\uninstall-mpv-cinema.bat" goto run'
-    'copy /y "%~f0" "%TEMP%\uninstall-mpv-cinema.bat" >nul'
-    'start "" "%TEMP%\uninstall-mpv-cinema.bat"'
+    'if /i "%~1"=="/fromtemp" goto run'
+    'set "UFILE=%TEMP%\uninstall-mpv-cinema-%RANDOM%-%RANDOM%.bat"'
+    'copy /y "%~f0" "%UFILE%" >nul'
+    'if not exist "%UFILE%" goto copy_fail'
+    'start "" "%UFILE%" /fromtemp'
     'exit /b'
+    ':copy_fail'
+    'echo Could not prepare the uninstaller. Nothing was removed.'
+    'pause'
+    'exit /b 1'
     ':run'
-    'if /i "%~1"=="/elevated" set "MPV_ELEVATED=1"'
-    'openfiles >nul 2>&1'
+    'set "MPV_ELEVATED="'
+    'if /i "%~2"=="/elevated" set "MPV_ELEVATED=1"'
+    '"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -Command "if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { exit 1 }"'
     'if errorlevel 1 goto elevate'
     'goto admin_ok'
     ':elevate'
     'if defined MPV_ELEVATED goto no_admin'
     'echo Asking for admin rights, click Yes on the prompt...'
-    'powershell -NoProfile -Command "Start-Process -FilePath $env:SELF -Verb RunAs -ArgumentList ''/elevated''"'
+    '"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -Command "Start-Process -FilePath $env:SELF -Verb RunAs -ArgumentList ''/elevated''"'
     'exit /b'
     ':no_admin'
     'echo Admin rights could not be confirmed. Right-click this file and choose Run as administrator.'
@@ -685,10 +752,11 @@ $uninstaller = @(
     ':admin_ok'
     'echo This removes C:\mpv-cinema, its registration and its shortcuts.'
     'echo Dated backup folders are kept.'
+    'set "CONFIRM="'
     'set /p CONFIRM=Type CONFIRM and press Enter: '
     'if /i not "%CONFIRM%"=="CONFIRM" goto cancel'
-    'powershell -NoProfile -Command "Get-Process mpv -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq ''C:\mpv-cinema\mpv.exe'' } | Stop-Process -Force"'
-    'ping -n 2 127.0.0.1 >nul'
+    '"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -Command "Get-Process mpv -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq ''C:\mpv-cinema\mpv.exe'' } | Stop-Process -Force"'
+    '"%SystemRoot%\\System32\\ping.exe" -n 2 127.0.0.1 >nul'
     'if exist "C:\mpv-cinema\installer\mpv-uninstall.bat" cmd /c "C:\mpv-cinema\installer\mpv-uninstall.bat" <nul'
     'if exist "%PUBLIC%\Desktop\mpv-cinema.lnk" del "%PUBLIC%\Desktop\mpv-cinema.lnk"'
     'if exist "%ProgramData%\Microsoft\Windows\Start Menu\Programs\mpv-cinema.lnk" del "%ProgramData%\Microsoft\Windows\Start Menu\Programs\mpv-cinema.lnk"'

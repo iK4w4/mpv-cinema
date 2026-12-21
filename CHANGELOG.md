@@ -1,5 +1,20 @@
 # Changelog
 
+## What's different since 0.2.2
+
+### Fixed
+
+- **Weak PC install** — the weak or battery-saving answer no longer fails the install; it always rolled back before.
+- **Waveform** — the speech waveform script loads again; it crashed on startup before, so `w` and the speech jumps did nothing.
+- **Waveform track** — it now follows the selected audio track, aligns on maximised and scaled displays, and redraws cleanly on resize.
+- **Dialogue key `F1`** — toggles cleanly with 5.1/7.1 files too, and the stereo downmix no longer leaks into the next file.
+- **Installer safety** — system tools are called by full path, saved answers are validated, and a declined admin prompt says so instead of closing silently.
+- **Installer log** — a failed run can no longer show a previous run's log, choices or uninstaller as its own.
+- **Graphics card pick** — NVIDIA and Radeon RX win over integrated Arc graphics, and an empty card name can no longer borrow the previous card's name.
+- **Downloads** — stalled connections time out, a stale release list is never reused, and assets without a published hash fall back to the pinned release.
+- **Credits** — shader licenses and authors corrected to match the bundled files.
+- **README keys** — every key written exactly as bound, `W` listed beside `w` for the waveform.
+
 ## 0.2.2
 
 ### Fixed
@@ -52,4 +67,4 @@
 
 ### Added
 
-- First public release: uosc interface, speech waveform, upscaler profiles on keys, auto-profiles for 4K, anime, HDR and 5.1/7.1 downmix.
+- Public release: uosc interface, speech waveform, upscaler profiles on keys, auto-profiles for 4K, anime, HDR and 5.1/7.1 downmix.

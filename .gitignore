@@ -8,6 +8,11 @@ portable_config/cache/
 # Local binaries and personal files
 mpv.exe
 mpv.com
+ziggy-windows.exe
+mpv-cinema-install-log.txt
+install-info.txt
+mpv-cinema-choices.txt
+UNINSTALL-MPV-CINEMA.bat
 ffmpeg.exe
 *.dll
 *.7z

@@ -48,6 +48,8 @@ if opts.speech_threshold < 0.01 then opts.speech_threshold = 0.01 end
 if opts.speech_threshold > 0.9 then opts.speech_threshold = 0.9 end
 if opts.sample_rate < 4000 then opts.sample_rate = 4000 end
 if opts.sample_rate > 16000 then opts.sample_rate = 16000 end
+if opts.min_run_bars < 1 then opts.min_run_bars = 1 end
+if opts.min_run_bars > 100 then opts.min_run_bars = 100 end
 
 local OVERLAY_ID = 43
 local WINDOW_BORDER = 1
@@ -80,12 +82,14 @@ local function osd(msg, dur)
     mp.osd_message(msg, dur or 5)
 end
 
-local function script_dir()
-    return mp.get_script_directory()
+-- The script-directory API is nil for single-file scripts, so
+-- every path is derived from the config root (~~/) instead.
+local function config_dir()
+    return mp.command_native({"expand-path", "~~/"})
 end
 
 local function cache_dir()
-    return utils.join_path(script_dir(), "../cache/waveforms")
+    return mp.command_native({"expand-path", "~~/cache/waveforms"})
 end
 
 local function ensure_dir_once(path)
@@ -122,14 +126,14 @@ local function hash_path(path, size, duration, aid)
 end
 
 local function find_exe(basename)
-    local dir = script_dir()
+    local dir = config_dir()
     local is_windows = package.config:sub(1, 1) == "\\"
     local ext = ""
     if is_windows then ext = ".exe" end
     local candidates = {}
-    -- ffmpeg lives next to mpv.exe (../../ from scripts/), never in
-    -- portable_config/ itself. The old ../ candidate was wrong.
-    candidates[#candidates + 1] = utils.join_path(dir, "../../" .. basename .. ext)
+    -- ffmpeg lives next to mpv.exe, one level above the config
+    -- folder (portable_config/../ffmpeg.exe).
+    candidates[#candidates + 1] = utils.join_path(dir, "../" .. basename .. ext)
     if is_windows and basename == "ffmpeg" then
         candidates[#candidates + 1] = "C:\\ffmpeg\\bin\\ffmpeg.exe"
     end
@@ -215,16 +219,30 @@ local function peaks_from_raw(data, duration)
     return peaks
 end
 
-local function decode_with_ffmpeg(path, raw_file)
+local function ffmpeg_map_arg(aid)
+    -- Map the selected audio track, not ffmpeg's default pick.
+    local tracks = mp.get_property_native("track-list")
+    if not tracks or not aid then return nil end
+    for _, tr in ipairs(tracks) do
+        if tr.type == "audio" and tr.id == aid and tr["ff-index"] then
+            return "0:" .. tostring(tr["ff-index"])
+        end
+    end
+    return nil
+end
+
+local function decode_with_ffmpeg(path, raw_file, aid)
     local ffmpeg = find_exe("ffmpeg")
+    local args = { ffmpeg, "-nostdin", "-v", "error", "-y", "-i", path }
+    local map = ffmpeg_map_arg(aid)
+    if map then args[#args + 1] = "-map" args[#args + 1] = map end
+    args[#args + 1] = "-vn" args[#args + 1] = "-ac" args[#args + 1] = "1"
+    args[#args + 1] = "-ar" args[#args + 1] = tostring(opts.sample_rate)
+    args[#args + 1] = "-f" args[#args + 1] = "s16le"
+    args[#args + 1] = "-acodec" args[#args + 1] = "pcm_s16le"
+    args[#args + 1] = raw_file
     local res = utils.subprocess({
-        args = {
-            ffmpeg, "-v", "error", "-y",
-            "-i", path,
-            "-vn", "-ac", "1", "-ar", tostring(opts.sample_rate),
-            "-f", "s16le", "-acodec", "pcm_s16le",
-            raw_file,
-        },
+        args = args,
         cancellable = true,
     })
     if res.status == 0 then return true, "ffmpeg" end
@@ -232,7 +250,7 @@ local function decode_with_ffmpeg(path, raw_file)
         tostring(ffmpeg), tostring(res.status), tostring(res.error), tostring(res.stderr))
 end
 
-local function decode_with_mpv(path, raw_file)
+local function decode_with_mpv(path, raw_file, aid)
     local mpv = find_exe("mpv")
     local res = utils.subprocess({
         args = {
@@ -241,7 +259,8 @@ local function decode_with_mpv(path, raw_file)
             "--o=" .. raw_file, "--of=rawaudio", "--oac=pcm_s16le",
             "--ovc=no", "--audio-channels=1",
             "--audio-samplerate=" .. tostring(opts.sample_rate),
-            path,
+            aid and ("--aid=" .. tostring(aid)) or "--aid=auto",
+            "--", path,
         },
         cancellable = true,
     })
@@ -291,8 +310,12 @@ local function load_or_build()
         write_error("load_or_build: no path\n")
         return false
     end
-    if path:match("^https?://") or path:match("^ftp://") then
+    if path:match("://") and not path:match("^file://") then
         osd("Wave timeline: local files only", 5)
+        return false
+    end
+    if current_aid() == false then
+        osd("Wave timeline: no audio track selected", 5)
         return false
     end
     local duration = mp.get_property_native("duration")
@@ -308,14 +331,14 @@ local function load_or_build()
     local cache_file = utils.join_path(cache_dir(), key .. ".txt")
     osd("Wave timeline: building... (first time only)", 8)
     local raw_file = utils.join_path(cache_dir(), key .. ".raw")
-    local ok, used, err1 = decode_with_ffmpeg(path, raw_file)
+    local ok, used, err1 = decode_with_ffmpeg(path, raw_file, aid)
     local err2 = ""
     if not ok then
-        ok, used, err2 = decode_with_mpv(path, raw_file)
+        ok, used, err2 = decode_with_mpv(path, raw_file, aid)
     end
     if not ok then
         write_error("ffmpeg: " .. tostring(err1) .. "\nmpv: " .. tostring(err2) .. "\nfile: " .. tostring(path) .. "\n")
-        osd("Wave timeline: no decoder - run get-ffmpeg.bat, see cache/waveforms/last-error.txt", 8)
+        osd("Wave timeline: could not decode audio, see cache/waveforms/last-error.txt", 8)
         return false
     end
     local rf = io.open(raw_file, "rb")
@@ -351,6 +374,7 @@ local function load_or_build()
         for i = 1, #peaks do parts[i] = string.format("%.3f", peaks[i]) end
         out:write("v1 " .. tostring(#peaks) .. "\n" .. table.concat(parts, ","))
         out:close()
+        os.remove(cache_file)
         os.rename(tmp_file, cache_file)
     end
     state.peaks = peaks
@@ -366,7 +390,9 @@ end
 -- SCALE_FULLSCREEN when fullscreen/maximised. Returns x, w, top, h.
 local function wave_geometry(osd_w, osd_h)
     local fullscreen = mp.get_property_native("fullscreen")
-    local scale = fullscreen and SCALE_FULLSCREEN or 1.0
+    local maximized = mp.get_property_native("window-maximized")
+    local hidpi = mp.get_property_native("display-hidpi-scale") or 1.0
+    local scale = ((fullscreen or maximized) and SCALE_FULLSCREEN or 1.0) * hidpi
     local strip_x = math.floor(WINDOW_BORDER * scale)
     local strip_w = osd_w - 2 * math.floor(WINDOW_BORDER * scale)
     local timeline_top = osd_h - math.floor(WINDOW_BORDER * scale)
@@ -455,6 +481,7 @@ local function draw_timeline_wave()
     end
     f:write(bgra_data)
     f:close()
+    os.remove(bgra_file)
     os.rename(tmp_file, bgra_file)
     state.bgra_file = bgra_file
     state.last_draw_key = draw_key
