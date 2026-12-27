@@ -11,16 +11,16 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/iK4w4/mpv-cinema/releases"><img align="absmiddle" src="https://flat.badgen.net/github/tag/iK4w4/mpv-cinema?label=release&amp;color=8b5cf6&amp;cache=3600" alt="Release"></a>
-  <img align="absmiddle" src="https://flat.badgen.net/badge/platform/Windows%2010%20%2F%2011/333" alt="Platform">
-  <img align="absmiddle" src="https://flat.badgen.net/badge/player/mpv%20%C2%B7%20uosc/007ec6" alt="Player">
-  <img align="absmiddle" src="https://flat.badgen.net/badge/license/MIT/333" alt="License">
+  <a href="https://github.com/iK4w4/mpv-cinema/releases"><img align="absmiddle" src="https://badgen.net/github/tag/iK4w4/mpv-cinema?label=release&amp;color=8b5cf6&amp;cache=3600" alt="Release"></a>
+  <img align="absmiddle" src="https://badgen.net/badge/platform/Windows%2010%20%2F%2011/333" alt="Platform">
+  <img align="absmiddle" src="https://badgen.net/badge/player/mpv%20%C2%B7%20uosc/007ec6" alt="Player">
+  <img align="absmiddle" src="https://badgen.net/badge/license/MIT/333" alt="License">
 </p>
 
 <p align="center">
-  <a href="https://www.youtube.com/@iK4w4"><img align="absmiddle" src="https://flat.badgen.net/badge/YouTube/%40iK4w4/FF0000?icon=youtube" alt="YouTube"></a>
-  <a href="https://t.me/iK4w4"><img align="absmiddle" src="https://flat.badgen.net/badge/Telegram/%40iK4w4/26A5E4?icon=telegram" alt="Telegram"></a>
-  <a href="https://t.me/AskKawaBot"><img align="absmiddle" src="https://flat.badgen.net/badge/Telegram%20Bot/%40AskKawaBot/26A5E4?icon=telegram" alt="Telegram Bot"></a>
+  <a href="https://www.youtube.com/@iK4w4"><img align="absmiddle" src="https://badgen.net/badge/YouTube/%40iK4w4/FF0000?icon=youtube" alt="YouTube"></a>
+  <a href="https://t.me/iK4w4"><img align="absmiddle" src="https://badgen.net/badge/Telegram/%40iK4w4/26A5E4?icon=telegram" alt="Telegram"></a>
+  <a href="https://t.me/AskKawaBot"><img align="absmiddle" src="https://badgen.net/badge/Telegram%20Bot/%40AskKawaBot/26A5E4?icon=telegram" alt="Telegram Bot"></a>
 </p>
 
 No shuffle, no loop buttons, no music-player clutter. This is a
