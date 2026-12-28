@@ -11,16 +11,16 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/iK4w4/mpv-cinema/releases"><img align="absmiddle" src="https://badgen.net/github/tag/iK4w4/mpv-cinema?label=release&amp;color=8b5cf6&amp;cache=3600" alt="Release"></a>
-  <img align="absmiddle" src="https://badgen.net/badge/platform/Windows%2010%20%2F%2011/333" alt="Platform">
-  <img align="absmiddle" src="https://badgen.net/badge/player/mpv%20%C2%B7%20uosc/007ec6" alt="Player">
-  <img align="absmiddle" src="https://badgen.net/badge/license/MIT/333" alt="License">
+  <a href="https://github.com/iK4w4/mpv-cinema/releases"><img src="https://img.shields.io/github/v/release/iK4w4/mpv-cinema" alt="Release"></a>
+  <img src="https://img.shields.io/badge/platform-Windows_10_%2F_11-333" alt="Platform">
+  <img src="https://img.shields.io/badge/player-mpv_%C2%B7_uosc-007ec6" alt="Player">
+  <img src="https://img.shields.io/badge/license-MIT-333" alt="License">
 </p>
 
 <p align="center">
-  <a href="https://www.youtube.com/@iK4w4"><img align="absmiddle" src="https://badgen.net/badge/YouTube/%40iK4w4/FF0000?icon=youtube" alt="YouTube"></a>
-  <a href="https://t.me/iK4w4"><img align="absmiddle" src="https://badgen.net/badge/Telegram/%40iK4w4/26A5E4?icon=telegram" alt="Telegram"></a>
-  <a href="https://t.me/AskKawaBot"><img align="absmiddle" src="https://badgen.net/badge/Telegram%20Bot/%40AskKawaBot/26A5E4?icon=telegram" alt="Telegram Bot"></a>
+  <a href="https://www.youtube.com/@iK4w4"><img src="https://img.shields.io/badge/YouTube-@iK4w4-FF0000?logo=youtube&logoColor=white" alt="YouTube"></a>
+  <a href="https://t.me/iK4w4"><img src="https://img.shields.io/badge/Telegram-@iK4w4-26A5E4?logo=telegram&logoColor=white" alt="Telegram"></a>
+  <a href="https://t.me/AskKawaBot"><img src="https://img.shields.io/badge/Telegram_Bot-@AskKawaBot-26A5E4?logo=telegram&logoColor=white" alt="Telegram Bot"></a>
 </p>
 
 No shuffle, no loop buttons, no music-player clutter. This is a
@@ -88,10 +88,10 @@ Good to know:
 | **Speech waveform** | A waveform track above the controls, on the same time axis as the timeline. Cyan is speech, grey is silence. It builds itself when a file opens; jump between speech segments with `Alt+RIGHT` / `Alt+LEFT`, hide it with `w` |
 | **Setup questions** | The installer tunes audio and subtitle language, upscaling, HDR, sound and subtitle size to your answers — and remembers them for updates |
 | **Upscalers on keys** | `Ctrl+1` to `Ctrl+4` apply FSRCNNX, FSRCNNX+, FSRCNNX-Anime or Anime4K. Profiles restore cleanly, so nothing leaks into the next file |
-| **Auto-profiles** | 4K gets clean downscaling, anime folders get debanding, low-resolution video gets light debanding, HDR tone-maps or passes through, 5.1/7.1 folds down to stereo without losing dialogue |
+| **Auto-profiles** | 4K gets clean downscaling, anime folders get debanding, low-resolution video gets light debanding, HDR tone-maps or passes through, 5.1/7.1 folds down to stereo without losing dialogue. Strong PCs can also auto-upscale HD: uncomment the `[Auto-Upscale]` block at the end of `profiles.conf` (the installer adds it live for the strong-PC answer) |
 | **Clean scaling** | EWA Lanczos sharp upscaling, Mitchell downscaling, sigmoid and linear-light scaling for all content by default |
 | **uosc interface** | Dark glass look, cyan accent; controls fade out when the cursor goes idle, the waveform stays. OP/ED chapter ranges are coloured on the timeline |
-| **Sane defaults** | 50% start volume, position saved on quit, subtitles also found in `subs/` folders, interlaced video deinterlaces automatically, anime signs and karaoke placement left untouched |
+| **Sane defaults** | 50% start volume, position saved on quit, subtitles also found in `subs/` folders, interlaced video deinterlaces automatically, anime signs and karaoke placement left untouched, files deleted from the uosc menu go to the Recycle Bin instead of being permanently deleted, on-screen messages stay up 2.5 s so mode changes are readable, the file title stays up 2.5 s when a new file starts, first run shows a welcome with the essential keys |
 | **Dialogue key** | `F1` evens out quiet dialogue and loud effects on any file |
 
 ## The waveform
@@ -114,18 +114,24 @@ threshold and sample rate live in `script-opts/wave.conf`.
 | `ctrl+d` | Auto deinterlace detect |
 | `g` | Toggle interpolation (smoother pans) |
 | `c` | Clear shaders |
+| `C` | Reset video to defaults for this file (clears shaders, interpolation off, deband off) |
 | `Ctrl+1` / `Ctrl+2` / `Ctrl+3` / `Ctrl+4` | FSRCNNX / FSRCNNX+ / FSRCNNX-Anime / Anime4K |
-| `n` | Cycle denoise shaders (replaces the current shader chain) |
+| `n` | Cycle denoise off / HQ / Light — inserts nlmeans at the front of the shader chain, keeps the current upscaler |
 | `h` | Recent files |
 | `b` | Open file |
 | `Alt+c` | Chapters |
 | `F1` | Dialogue loudness normalisation |
 | `a` | Toggle audio normalisation |
+| `x` / `X` | Audio delay -/+ 0.1 s (lip-sync fix) |
 | `y` / `Y` | Load / select subtitles |
 | `v` | Show / hide subtitles |
 | `Alt+j` / `Alt+k` | Subtitle size |
+| `Alt+o` | High-contrast subtitle background on / off — dark box behind plain `.srt` subtitles for bright scenes, restores the configured background when off |
 | `Z` / `z` | Subtitle delay |
 | `w` / `W` | Toggle waveform |
+| `s` | Screenshot (saved to `screenshots/` in the config folder) |
+| `i` / `I` | Playback stats — show / toggle (codec, hwdec, dropped frames, sync; `2` frame timings, `6` sync) |
+| `F2` | Show the welcome again (the essential keys) |
 | `Alt+LEFT` / `Alt+RIGHT` | Previous / next speech segment |
 | `/` | Console |
 | Mouse click | Pause / play |
@@ -158,6 +164,55 @@ One warning: do **not** add `scripts/autoload.lua`. It turns one
 opened file into a whole-directory playlist. `autoload=no` is
 already set in `script-opts/uosc.conf`.
 
+The installer's choices (HDR screen, TV / far viewing, big
+subtitles, surround sound) are also in `mpv.conf` at the bottom,
+commented out — uncomment the group you want, no reinstall needed.
+
+## Troubleshooting
+
+- **mpv looks stock, none of the keys work** — the config is in
+  the wrong place. It must be `portable_config/` next to
+  `mpv.exe`, or `%APPDATA%\mpv\`. If both exist, only
+  `portable_config/` is used and the other one is ignored.
+- **Playback stutters after `Ctrl+1`–`Ctrl+4` or `g`** — the
+  upscaler shaders and interpolation are heavy. Press `c` to
+  clear the shaders, press `g` again to turn interpolation off,
+  or press `C` to reset the whole picture at once.
+  `i` shows the stats, including dropped frames; page `2` shows
+  frame timings.
+- **No waveform above the timeline** — it builds for local files
+  only, never for streams. It needs `ffmpeg.exe` next to
+  `mpv.exe`, otherwise mpv encodes the audio itself (slower,
+  first time per file only). The weak-PC / battery-saving answer
+  turns the waveform off completely — the script is renamed to
+  `wave.lua.disabled` and its keys are commented out, so `w`
+  does nothing there. To get it back, re-run the installer and
+  pick a stronger PC answer, or rename `wave.lua.disabled` back
+  to `wave.lua` in `scripts/` and uncomment the `w` / `W` /
+  `Alt+LEFT` / `Alt+RIGHT` lines in `input.conf`.
+- **Subtitles missing or in the wrong language** — press `y` to
+  load a subtitle file, `Y` to pick a track, `v` to show / hide
+  them. External subtitles are found next to the video or in a
+  `subs/` folder. The installer sets the subtitle language from
+  your Windows language.
+- **Dialogue too quiet, effects too loud** — press `F1` for
+  dialogue loudness normalisation. On a 5.1/7.1 file, `a`
+  toggles downmix normalisation.
+- **Can't find a screenshot** — they go to `screenshots/` inside
+  the config folder, not next to the video. Press `s` to take one.
+- **Welcome shows again / never shows** — it shows once, then a
+  `.welcome-shown` marker in the config folder stops it. Press
+  `F2` to see it again, or set `enabled=no` in
+  `script-opts/welcome.conf` to stop the automatic first-run
+  show (`F2` still works).
+- **mpv crashes and you need proof** — the crash log is on by
+  default: read `mpv.log` in the config folder
+  (`portable_config/mpv.log`, or `%APPDATA%\mpv\mpv.log` on a
+  per-user install) and attach the last
+  lines to your issue report. It is rewritten on every launch,
+  so it always holds the last run only. To turn it off, put a
+  `#` in front of `log-file=` in `mpv.conf`.
+
 ## What's in here
 
 | File | What it does |
@@ -167,12 +222,15 @@ already set in `script-opts/uosc.conf`.
 | `profiles.conf` | Upscaler profiles and the auto-profiles |
 | `input.conf` | Key bindings and the uosc menu |
 | `scripts/wave.lua` | The speech waveform track |
+| `scripts/denoise.lua` | Denoise toggle (`n`), keeps the upscaler chain — the HQ / Light shaders are pickable in `script-opts/denoise.conf` |
+| `scripts/subcontrast.lua` | High-contrast subtitle background toggle (`Alt+o`), restores the configured background when off |
+| `scripts/welcome.lua` | First-run welcome with the essential keys (`F2` shows it again) |
 | `scripts/uosc/` | uosc 5.13.0 interface |
 | `scripts/thumbfast.lua` | Timeline thumbnails |
-| `scripts/memo.lua` | Recent-files menu (`h`) |
-| `scripts/autodeint.lua` | Automatic deinterlace detection (`ctrl+d`) |
+| `scripts/memo.lua` | Recent-files menu (`h`), history capped at 500 entries |
+| `scripts/autodeint.lua` | Automatic deinterlace detection (`ctrl+d`) — detection time in `script-opts/autodeint.conf` |
 | `shaders/` | The shaders the profiles and the denoise key use |
-| `script-opts/` | Settings for uosc, wave, thumbfast, memo and the console |
+| `script-opts/` | Settings for uosc, wave, thumbfast, memo, stats, denoise, welcome, autodeint and the console |
 | `fonts/` | Subtitle and OSD fonts, uosc icons |
 
 ## Notes
@@ -183,7 +241,8 @@ already set in `script-opts/uosc.conf`.
   repository. Get it from a uosc release and put it in
   `scripts/uosc/bin/` if you want those two features;
   everything else works without it.
-- `cache/` (including saved positions) and `script-opts/memo-history.log`
+- `cache/` (including saved positions), `screenshots/`,
+  `.welcome-shown`, `mpv.log` and `script-opts/memo-history.log`
   are runtime state and are ignored by git (see `.gitignore`).
 
 ## Feedback

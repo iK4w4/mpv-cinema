@@ -36,6 +36,8 @@ title mpv-cinema installer by iK4w4
 ::  - only the mpv running from C:\mpv-cinema is closed,
 ::    any other mpv you use is left alone
 ::  - an uninstaller is placed in C:\mpv-cinema
+::  - the config zip is checked for entries that would escape
+::    its folder (zip-slip) before it is unpacked
 ::
 ::  Admin rights are needed to write to C:\ and to register
 ::  mpv for all users. Windows does not let any installer
@@ -270,6 +272,12 @@ if not exist "%INSTALL_DIR%\portable_config\shaders\F8.glsl" goto fail_install
 if not exist "%INSTALL_DIR%\portable_config\fonts\uosc_icons.otf" goto fail_install
 if not exist "%INSTALL_DIR%\portable_config\input.conf" goto fail_install
 if not exist "%INSTALL_DIR%\portable_config\profiles.conf" goto fail_install
+if not exist "%INSTALL_DIR%\portable_config\scripts\denoise.lua" goto fail_install
+if not exist "%INSTALL_DIR%\portable_config\scripts\subcontrast.lua" goto fail_install
+if not exist "%INSTALL_DIR%\portable_config\scripts\welcome.lua" goto fail_install
+if not exist "%INSTALL_DIR%\portable_config\script-opts\stats.conf" goto fail_install
+if not exist "%INSTALL_DIR%\portable_config\shaders\nlmeans_HQ.glsl" goto fail_install
+if not exist "%INSTALL_DIR%\portable_config\shaders\nlmeans_L_HQ.glsl" goto fail_install
 if "%CHOICE_POWER%"=="2" if not exist "%INSTALL_DIR%\portable_config\scripts\wave.lua.disabled" goto fail_install
 if not "%CHOICE_POWER%"=="2" if not exist "%INSTALL_DIR%\portable_config\scripts\wave.lua" goto fail_install
 if exist "%INSTALL_DIR%\portable_config\README.md" del "%INSTALL_DIR%\portable_config\README.md"
@@ -500,7 +508,19 @@ function Test-ConfigZip([string]$zip) {
         $z = [IO.Compression.ZipFile]::OpenRead($zip)
         $names = @($z.Entries | ForEach-Object { $_.FullName })
         $z.Dispose()
-        return ($names -contains 'mpv-cinema-main/mpv.conf' -and $names -contains 'mpv-cinema-main/input.conf' -and $names -contains 'mpv-cinema-main/profiles.conf' -and $names -contains 'mpv-cinema-main/scripts/wave.lua')
+        foreach ($n in $names) {
+            # zip-slip guard: the config zip is the one download with no
+            # SHA-256 hash (main branch moves), and it is unpacked with
+            # ExtractToDirectory, so no entry may escape the folder it is
+            # unpacked into - no '..' segment, no colon anywhere
+            # (drive letter or alternate data stream), no absolute
+            # path. Windows strips trailing dots and spaces from
+            # each segment, so a segment of only dots/spaces with
+            # two or more dots ('.. ', '...', '.. .') is '..' too.
+            # A bad entry fails the whole download.
+            if ($n -match '(^|[/\\])[. ]*\.[. ]*\.[. ]*(?:[/\\]|$)' -or $n.Contains(':') -or $n.StartsWith('/') -or $n.StartsWith('\')) { return $false }
+        }
+        return ($names -contains 'mpv-cinema-main/mpv.conf' -and $names -contains 'mpv-cinema-main/input.conf' -and $names -contains 'mpv-cinema-main/profiles.conf' -and $names -contains 'mpv-cinema-main/scripts/wave.lua' -and $names -contains 'mpv-cinema-main/scripts/denoise.lua' -and $names -contains 'mpv-cinema-main/scripts/subcontrast.lua' -and $names -contains 'mpv-cinema-main/scripts/welcome.lua' -and $names -contains 'mpv-cinema-main/script-opts/stats.conf' -and $names -contains 'mpv-cinema-main/shaders/nlmeans_HQ.glsl' -and $names -contains 'mpv-cinema-main/shaders/nlmeans_L_HQ.glsl')
     } catch { return $false }
 }
 function FetchConfig([string]$url, [string]$out) {
@@ -641,6 +661,14 @@ if ($ok) {
             $block += 'deband=no'
             $block += 'hdr-compute-peak=no'
             $block += 'demuxer-max-bytes=64MiB'
+            # mpv's own fast profile turns these three off too:
+            # with bilinear scalers they only add extra render
+            # passes, so a weak PC paid for quality scaling it
+            # never got. Bilinear plus no extra passes is what
+            # "light scaling" means.
+            $block += 'sigmoid-upscaling=no'
+            $block += 'correct-downscaling=no'
+            $block += 'linear-downscaling=no'
         }
         if ($choiceScreen -eq '2') { $block += 'target-colorspace-hint=yes' }
         if ($choiceScreen -eq '3') {
@@ -665,7 +693,12 @@ if ($ok) {
             elseif ($choicePower -eq '2' -and $line -eq 'deband=yes') { 'deband=no' }
             elseif ($choicePower -eq '2' -and $line -eq 'hdr-compute-peak=yes') { 'hdr-compute-peak=no' }
             elseif (($choiceScreen -eq '3' -or $choiceSubs -eq '2') -and $line -eq 'sub-scale=0.75') { 'sub-scale=1.0' }
-            elseif ($loud -and $line -match '^af=lavfi=.*pan=stereo') { 'af=lavfi="lowpass=c=LFE:f=120,pan=stereo|FL=0.5*FC+0.707*FL+0.707*BL+0.707*SL+0.5*LFE|FR=0.5*FC+0.707*FR+0.707*BR+0.707*SR+0.5*LFE,loudnorm=I=-16:TP=-2:LRA=11"' }
+            # No loudnorm branch here on purpose: dialogue-first already adds
+            # af=lavfi=[loudnorm...] to mpv.conf, which runs after this downmix.
+            # Appending loudnorm to the downmix chain too would run it twice
+            # on 5.1/7.1 files. A dead $loud branch that could never match
+            # was removed: $loud was never set, and the real line starts
+            # with af-pre=, not af=lavfi=.
             else { $line }
         })
         if ($choicePower -eq '3') {

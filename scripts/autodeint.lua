@@ -12,12 +12,15 @@
 -- content is telecined.  It also sets field dominance with lavfi setfield.
 --
 -- OPTIONS:
--- The default detection time may be overridden by adding
+-- The detection time is set in script-opts/autodeint.conf
+-- (detect_seconds, default 4). It can also be overridden on the
+-- command line with
 --
--- --script-opts=autodeint.detect_seconds=<number of seconds>
+-- --script-opts=autodeint-detect_seconds=<number of seconds>
 --
--- to mpv's arguments. This may be desirable to allow idet more
--- time to collect data.
+-- A longer time lets idet collect more data on hard cases
+-- (slow fades, mostly-static scenes); a shorter one decides
+-- faster. Values are clamped to 1–30 seconds.
 --
 -- To see counts of the various types of frames for each detection phase,
 -- the verbosity can be increased with
@@ -25,6 +28,8 @@
 -- --msg-level=autodeint=v
 
 require "mp.msg"
+
+local options = require 'mp.options'
 
 local script_name = mp.get_script_name()
 local detect_label = string.format("%s-detect", script_name)
@@ -34,11 +39,21 @@ local ivtc_detect_label = string.format("%s-ivtc-detect", script_name)
 local timer
 local progressive, interlaced_tff, interlaced_bff, interlaced = 0, 1, 2, 3
 
--- number of seconds to gather cropdetect data
-local detect_seconds = tonumber(mp.get_opt(string.format("%s.detect_seconds", script_name)))
-if not detect_seconds then
-    detect_seconds = 4
-end
+-- Number of seconds to gather idet data. Set in
+-- script-opts/autodeint.conf (or --script-opts on the command
+-- line) — read_options handles both, same idiom as the other
+-- scripts in this pack. Clamped to 1–30: 0 or negative would
+-- fire the timer before idet has gathered anything, and over
+-- 30 s holds the detection filters on screen far longer than
+-- useful. A non-numeric value keeps the default 4.
+local opts = {
+    detect_seconds = 4,
+}
+options.read_options(opts, "autodeint")
+opts.detect_seconds = tonumber(opts.detect_seconds) or 4
+if opts.detect_seconds < 1 then opts.detect_seconds = 1 end
+if opts.detect_seconds > 30 then opts.detect_seconds = 30 end
+local detect_seconds = opts.detect_seconds
 
 local function del_filter_if_present(label)
     -- necessary because mp.command('vf del @label:filter') raises an
@@ -68,10 +83,17 @@ end
 local function judge(label)
     -- get the metadata
     local result = mp.get_property_native(string.format("vf-metadata/%s", label))
-    local num_tff          = tonumber(result["lavfi.idet.multiple.tff"])
-    local num_bff          = tonumber(result["lavfi.idet.multiple.bff"])
-    local num_progressive  = tonumber(result["lavfi.idet.multiple.progressive"])
-    local num_undetermined = tonumber(result["lavfi.idet.multiple.undetermined"])
+    if not result then
+        -- Detection was interrupted (seek/stop during the detect window)
+        -- or the filter never ran: treat as progressive so nothing is
+        -- applied, instead of erroring on a nil index.
+        mp.msg.warn(label .. ": no idet metadata (detection interrupted?) — treating as progressive")
+        return progressive
+    end
+    local num_tff          = tonumber(result["lavfi.idet.multiple.tff"]) or 0
+    local num_bff          = tonumber(result["lavfi.idet.multiple.bff"]) or 0
+    local num_progressive  = tonumber(result["lavfi.idet.multiple.progressive"]) or 0
+    local num_undetermined = tonumber(result["lavfi.idet.multiple.undetermined"]) or 0
     local num_interlaced   = num_tff + num_bff
     local num_determined   = num_interlaced + num_progressive
 

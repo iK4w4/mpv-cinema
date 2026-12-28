@@ -1,7 +1,9 @@
 # Runtime state — never commit
 cache/
+screenshots/
 watch_later/
 *.log
+.welcome-shown
 script-opts/memo-history.log
 portable_config/cache/
 

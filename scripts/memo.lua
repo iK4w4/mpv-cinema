@@ -6,6 +6,13 @@ local options = {
     -- File path gets expanded, leave empty for in-memory history
     history_path = "~~/memo-history.log",
 
+    -- Maximum entries kept in the history file, 0 = unlimited.
+    -- The log is append-only (one line per file played), so without a cap
+    -- it grows forever; on each launch it is trimmed back to the newest
+    -- entries. A single long session can still add entries past the cap
+    -- until the next launch — that is bounded by one session's plays.
+    max_history_entries = 500,
+
     -- How many entries to display in menu
     entries = 10,
 
@@ -126,8 +133,35 @@ end
 
 local history, history_path
 
+-- Trim the history file back to the newest max_entries entries.
+-- Runs once at load, before the append handle is opened and before any
+-- menu opens, so no open menu's read cursor can be invalidated.
+-- Lines are kept byte-for-byte (each entry is one line); a missing file
+-- or max_entries <= 0 means nothing to do.
+local function prune_history_file(path, max_entries)
+    max_entries = math.floor(tonumber(max_entries) or 0)
+    if max_entries <= 0 then return end
+    local f = io.open(path, "r")
+    if not f then return end
+    local lines = {}
+    for line in f:lines() do lines[#lines + 1] = line end
+    f:close()
+    if #lines <= max_entries then return end
+    local out = io.open(path, "w")
+    if not out then
+        mp.msg.warn("memo: could not prune history file " .. path)
+        return
+    end
+    for i = #lines - max_entries + 1, #lines do
+        out:write(lines[i], "\n")
+    end
+    out:close()
+    mp.msg.info("memo: pruned history from " .. #lines .. " to " .. max_entries .. " entries")
+end
+
 if options.history_path ~= "" then
     history_path = mp.command_native({"expand-path", options.history_path})
+    prune_history_file(history_path, options.max_history_entries)
     history = io.open(history_path, "a+b")
 end
 if history == nil then

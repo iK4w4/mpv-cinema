@@ -1,5 +1,39 @@
 # Changelog
 
+## What's different since 0.2.3
+
+### Added
+
+- **Denoise key `n`** — cycles off → HQ → Light, and the active upscaler stays on; shaders picked in `script-opts/denoise.conf`.
+- **First-run welcome** — the essential keys, once, on the first file played; `F2` shows it again, `enabled=no` in `script-opts/welcome.conf` turns the automatic show off.
+- **High-contrast subtitles** — `Alt+o` puts a dark box behind plain subtitles and stays on across files; press again to take it away.
+- **Reset Video key `C`** — one key restores the balanced picture for the current file.
+- **Audio-delay keys `x` / `X`** — ±0.1 s lip-sync, matching `z` / `Z` for subtitles.
+- **Stats overlay** — `i` shows it, `I` toggles it; frame timings on page 2, `script-opts/stats.conf` to tune it.
+- **Installer choices, by hand** — commented block at the end of `mpv.conf`: HDR screen, TV viewing, big subtitles, surround sound, for manual installs.
+- **Auto-Upscale profile** — commented-out opt-in block in `profiles.conf`, for manual installs on strong PCs.
+- **Troubleshooting** — new README section: wrong config folder, stutter, no waveform, missing subtitles, quiet dialogue, screenshots, welcome, crash log.
+
+### Changed
+
+- **Screenshots** — now land in `screenshots/` inside the config folder, not next to the video.
+- **OSD messages** — stay 2.5 s; the title bar stays 2.5 s too; `d` / `g` / `a` confirm on screen, upscaler keys say "Profile: ...", `F1` says "Dialogue boost: ON/OFF".
+- **Memo history** — capped at 500 entries, pruned on launch; `max_history_entries` in `script-opts/memo.conf`.
+- **Thumbnailer** — stays warm 120 s between timeline hovers, so the first thumbnail no longer waits on a cold start.
+- **Crash log** — `mpv.log` is now written by default, holding the last run only.
+- **Autodeint** — detection time is a real option now, `detect_seconds` in `script-opts/autodeint.conf` (default 4 s, clamped 1–30 s).
+
+### Fixed
+
+- **Installer** — dead branch removed; weak-PC choice now also turns off the extra scaling passes; config zips are checked for paths escaping the install folder.
+- **Waveform** — builds even when the audio track ends well before the video, with silence bars past the audio instead of a stretched waveform; draws up to 6.5x faster on long movies, same picture.
+- **Autodeint** — no longer errors if detection is interrupted mid-way; it just leaves the video progressive.
+- **Delete file** — uosc delete now sends the file to the Recycle Bin instead of deleting it outright.
+- **Welcome marker** — the shown-once marker now lands in the config folder, so the welcome really shows only once; `F2` works even with `enabled=no`.
+- **Denoise chain** — `n` reads and writes the shader chain as a list, so shader paths are never split apart or mangled.
+- **Memo history cap** — a non-numeric or fractional `max_history_entries` no longer breaks the launch-time prune.
+- **Installer checks** — the config download and the installed copy are now checked for the denoise, subtitle-contrast, welcome, stats and nlmeans files too, and zip entries with `..` hidden by trailing dots or spaces, or any colon, are rejected.
+
 ## What's different since 0.2.2
 
 ### Fixed

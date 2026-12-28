@@ -4,7 +4,11 @@ This repository's own files — `mpv.conf`, `input.conf`,
 `profiles.conf`, `INSTALL-MPV-CINEMA.bat`, `CHANGELOG.md`,
 `script-opts/uosc.conf`, `script-opts/wave.conf`,
 `script-opts/thumbfast.conf`, `script-opts/memo.conf`,
-`script-opts/console.conf`, `scripts/wave.lua`, `README.md` —
+`script-opts/console.conf`, `script-opts/autodeint.conf`,
+`script-opts/denoise.conf`, `script-opts/stats.conf`,
+`script-opts/welcome.conf`, `scripts/wave.lua`,
+`scripts/denoise.lua`, `scripts/subcontrast.lua`,
+`scripts/welcome.lua`, `README.md` —
 are MIT licensed (see `LICENSE`).
 
 The following components are bundled under their own licenses
