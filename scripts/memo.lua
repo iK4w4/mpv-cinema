@@ -102,17 +102,23 @@ function fakeio:flush()
     self.cursor = self.offset + #self.data
 end
 function fakeio:read(format)
+    -- Mirror a real file handle: reading at/past the end (or from
+    -- a negative position) returns nil, which callers check for.
+    if self.cursor < 0 then return nil end
     local out = ""
-    if self.cursor < self.offset then
+    if self.cursor < self.offset and self.file then
         self.file:seek("set", self.cursor)
-        out = self.file:read(format)
+        out = self.file:read(format) or ""
         format = format - #out
         self.cursor = self.cursor + #out
     end
-    if format > 0 then
-        out = out .. self.data:sub(self.cursor - self.offset, self.cursor - self.offset + format)
-        self.cursor = self.cursor + format
+    if format > 0 and self.cursor >= self.offset then
+        local start = self.cursor - self.offset + 1
+        local chunk = self.data:sub(start, start + format - 1)
+        out = out .. chunk
+        self.cursor = self.cursor + #chunk
     end
+    if out == "" then return nil end
     return out
 end
 function fakeio:seek(whence, offset)
@@ -147,15 +153,36 @@ local function prune_history_file(path, max_entries)
     for line in f:lines() do lines[#lines + 1] = line end
     f:close()
     if #lines <= max_entries then return end
-    local out = io.open(path, "w")
+    -- Write beside the original and rename over it: truncating the
+    -- only copy first loses all history on crash/disk-full.
+    local tmp = path .. ".prune-tmp-" .. tostring(mp.utils.getpid())
+    local out = io.open(tmp, "w")
     if not out then
         mp.msg.warn("memo: could not prune history file " .. path)
         return
     end
+    local wok = true
     for i = #lines - max_entries + 1, #lines do
-        out:write(lines[i], "\n")
+        if not out:write(lines[i], "\n") then wok = false break end
     end
-    out:close()
+    if not out:close() then wok = false end
+    if not wok then os.remove(tmp) return end
+    -- Windows rename will not overwrite, so move the original
+    -- aside first and put it back if the new file cannot land:
+    -- the history is never left only in a temp file.
+    local old = path .. ".prune-old-" .. tostring(mp.utils.getpid())
+    os.remove(old)
+    if not os.rename(path, old) then
+        os.remove(tmp)
+        mp.msg.warn("memo: could not prune history file " .. path)
+        return
+    end
+    if not os.rename(tmp, path) then
+        os.rename(old, path)
+        mp.msg.warn("memo: could not replace pruned history file " .. path)
+        return
+    end
+    os.remove(old)
     mp.msg.info("memo: pruned history from " .. #lines .. " to " .. max_entries .. " entries")
 end
 
@@ -786,7 +813,7 @@ function path_info(full_path)
     -- don't resolve magnet-style paths
     local protocol_start, protocol_end, protocol = full_path:find("^(%a[%w.+-]-):%?")
     if protocol_end then
-        return full_path, full_path, protocol, true, nil
+        return full_path, full_path, full_path, protocol, true, nil
     end
 
     local display_path, save_path, effective_path, effective_protocol, is_remote, file_options = resolve(nil, nil, full_path, nil, false)

@@ -271,7 +271,7 @@ function create_select_tracklist_type_menu_opener(opts)
 				if track.forced then h(t('forced')) end
 				if track.default then h(t('default')) end
 				if track.external then
-					local extension = track.title:match('%.([^%.]+)$')
+					local extension = track.title and track.title:match('%.([^%.]+)$')
 					if track.title and escaped_filename and extension then
 						track.title = trim(track.title:gsub(escaped_filename .. '%.?', ''):gsub('%.?([^%.]+)$', ''))
 						if track.title == '' or track.lang and track.title:lower() == track.lang:lower() then
@@ -767,11 +767,28 @@ function open_stream_quality_menu()
 			-- Decent choice would be to reload stream from it's current 'live' position.
 			-- That's the reason we don't pass the offset when reloading streams.
 			if duration and duration > 0 then
-				local function seeker()
-					mp.commandv('seek', time_pos, 'absolute')
+				local seeker
+				local reload_ended = false
+				local function cancel(event)
+					-- The first end-file(stop) is the reload itself.
+					-- Any later end-file (error, another stop, eof)
+					-- means no reload is coming: do not seek whatever
+					-- file plays next to this stale position.
+					if event and event.reason == 'stop' and not reload_ended then
+						reload_ended = true
+						return
+					end
 					mp.unregister_event(seeker)
+					mp.unregister_event(cancel)
+				end
+				seeker = function()
+					cancel()
+					if time_pos then mp.commandv('seek', time_pos, 'absolute') end
 				end
 				mp.register_event('file-loaded', seeker)
+				-- Reload failed/interrupted: do not seek the next
+				-- unrelated file to this stale position.
+				mp.register_event('end-file', cancel)
 			end
 
 			if not event.alt then menu:close() end

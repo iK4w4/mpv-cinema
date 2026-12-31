@@ -564,6 +564,12 @@ function decide_navigation_in_list(paths, current_index, delta)
 			end
 		end
 
+		if #shuffle_pool == 0 then
+			for index in ipairs(paths) do
+				if index ~= current_index then shuffle_pool[#shuffle_pool + 1] = index end
+			end
+			if #shuffle_pool == 0 then return end
+		end
 		math.randomseed(os.time())
 		local next_index = shuffle_pool[math.random(#shuffle_pool)]
 		local next_path = paths[next_index]
@@ -633,13 +639,22 @@ function delete_file(path)
 				[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile('__path__', 'OnlyErrorDialogs', 'SendToRecycleBin')
 			]]
 
+			-- PowerShell reads the typographic single quotes
+			-- (U+2018/U+2019/U+201A/U+201B) as string terminators
+			-- too, so each one is doubled like the ASCII quote;
+			-- undoubled, a name containing one breaks the command
+			-- (or worse, runs the rest of the name as code).
 			local escaped_path = string.gsub(path, "'", "''")
-			escaped_path = string.gsub(escaped_path, '’', '’’')
+			escaped_path = string.gsub(escaped_path, '\226\128[\152\153\154\155]', '%0%0')
 			escaped_path = string.gsub(escaped_path, '%%', '%%%%')
 			ps_code = string.gsub(ps_code, '__path__', escaped_path)
 			args = {'powershell', '-NoProfile', '-Command', ps_code}
 		else
-			args = {'cmd', '/C', 'del', path}
+			-- Literal-path delete: cmd /C del expands %VAR% in the
+			-- filename even quoted, deleting a different file.
+			local escaped_path = string.gsub(path, "'", "''")
+			escaped_path = string.gsub(escaped_path, '\226\128[\152\153\154\155]', '%0%0')
+			args = {'powershell', '-NoProfile', '-Command', "[IO.File]::Delete('" .. escaped_path .. "')"}
 		end
 	else
 		if options.use_trash then

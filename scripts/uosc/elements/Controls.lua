@@ -423,7 +423,7 @@ function Controls:update_dimensions()
 		if space2 < 0 then space2 = 0 end
 		space_widths = {space1, space2}
 	else
-		local individual_space_width = spaces > 0 and ((empty_space_width - width_for_gaps) / spaces) or 0
+		local individual_space_width = spaces > 0 and (math.max(empty_space_width - width_for_gaps, 0) / spaces) or 0
 		for i = 1, spaces do space_widths[i] = individual_space_width end
 	end
 

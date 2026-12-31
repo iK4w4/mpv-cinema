@@ -1,5 +1,22 @@
 # Changelog
 
+## What's different since 0.2.4
+
+### Changed
+
+- **Waveform cache** — stronger cache keys, so old peaks are rebuilt once per file on first play.
+
+### Fixed
+
+- **External audio waveform** — the waveform now decodes the selected external audio file itself (the exact stream, also in the mpv fallback), its cache follows that file's size and date so swapping it rebuilds the peaks, short or long external tracks are accepted, and switching audio tracks never leaves the old track's waveform on screen.
+- **Waveform** — fractional options in `script-opts/wave.conf` no longer break decoding, the auto-show timer no longer overrides hiding it, `Alt+LEFT` lands on the talk you just passed, cache and image writes are checked, and two mpv windows no longer share temp files.
+- **Autodeint** — an interrupted or undecided detection now removes its filters and restores the deinterlace setting instead of leaving pullup or deinterlace off, a verdict applies to that file only, and pressing `ctrl+d` again cannot save the verdict as the original setting.
+- **Recent files** — magnet-style entries open again, in-memory history reads full paths instead of truncated ones, and pruning the history file can no longer lose it on a crash or failed write.
+- **Delete file** — deleting from the uosc menu now removes exactly the named file, including names with `%VAR%`-style text or a curly apostrophe, to the Recycle Bin or permanently.
+- **Installer** — a partial copy now fails and rolls back instead of installing half a setup, a failed choices patch or file write installs nothing and leaves the old install untouched, carried-over positions and recent files warn by name if they cannot move, a declined admin prompt exits with an error in the installer and uninstaller, temp paths with brackets in the username work, the downloaded 7-Zip tool is always fresh and checked as a real Windows program before it runs, and failed shortcuts warn instead of staying silent.
+- **Auto-profiles** — audio-only and idle states no longer error in the 4K, Low-Res, Anime and Auto-Upscale profile conditions.
+- **uosc menus and controls** — external tracks without a title no longer crash the track menu, a failed stream-quality reload no longer seeks the next file, shuffle cannot pick from an empty pool, controls cannot get negative widths, and chapters like Metropolis or Red Lights are no longer coloured as opening or ending.
+
 ## What's different since 0.2.3
 
 ### Added

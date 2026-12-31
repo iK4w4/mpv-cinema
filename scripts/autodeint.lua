@@ -37,7 +37,8 @@ local pullup_label = string.format("%s", script_name)
 local dominance_label = string.format("%s-dominance", script_name)
 local ivtc_detect_label = string.format("%s-ivtc-detect", script_name)
 local timer
-local progressive, interlaced_tff, interlaced_bff, interlaced = 0, 1, 2, 3
+local progressive, interlaced_tff, interlaced_bff, interlaced, invalid = 0, 1, 2, 3, 4
+local previous_deinterlace
 
 -- Number of seconds to gather idet data. Set in
 -- script-opts/autodeint.conf (or --script-opts on the command
@@ -80,15 +81,30 @@ local function stop_detect()
     timer = nil
 end
 
+-- Undo a detection that produced no verdict: remove every filter
+-- it inserted and put the deinterlace setting back as it was
+-- (mpv.conf sets deinterlace=auto; detection forces it off, and
+-- leaving it off would break auto-deinterlace for later files).
+local function abort_detect()
+    stop_detect()
+    del_filter_if_present(dominance_label)
+    del_filter_if_present(pullup_label)
+    if previous_deinterlace then
+        mp.set_property("deinterlace", previous_deinterlace)
+        previous_deinterlace = nil
+    end
+end
+
 local function judge(label)
     -- get the metadata
     local result = mp.get_property_native(string.format("vf-metadata/%s", label))
     if not result then
-        -- Detection was interrupted (seek/stop during the detect window)
-        -- or the filter never ran: treat as progressive so nothing is
-        -- applied, instead of erroring on a nil index.
-        mp.msg.warn(label .. ": no idet metadata (detection interrupted?) — treating as progressive")
-        return progressive
+        -- Detection was interrupted (seek/stop during the detect
+        -- window) or the filter never ran. That is NOT a progressive
+        -- verdict: conflating the two made a missing post-pullup
+        -- result read as "telecined" and left pullup installed.
+        mp.msg.warn(label .. ": no idet metadata (detection interrupted?) - aborting")
+        return invalid
     end
     local num_tff          = tonumber(result["lavfi.idet.multiple.tff"]) or 0
     local num_bff          = tonumber(result["lavfi.idet.multiple.bff"]) or 0
@@ -102,6 +118,12 @@ local function judge(label)
     mp.msg.verbose(label.." interlaced-bff = "..num_bff)
     mp.msg.verbose(label.." undetermined   = "..num_undetermined)
 
+    if num_determined == 0 then
+        -- All-zero, or only undetermined frames (static scene):
+        -- no evidence either way, so no verdict.
+        mp.msg.warn(label .. ": idet determined no frames - aborting")
+        return invalid
+    end
     if num_determined < num_undetermined then
         mp.msg.warn("majority undetermined frames")
     end
@@ -121,11 +143,13 @@ local function select_filter()
     local verdict = judge(detect_label)
     local ivtc_verdict = judge(ivtc_detect_label)
     local dominance = "auto"
+    if verdict == invalid or ivtc_verdict == invalid then
+        abort_detect()
+        return
+    end
     if verdict == progressive then
         mp.msg.info("progressive: doing nothing")
-        stop_detect()
-        del_filter_if_present(dominance_label)
-        del_filter_if_present(pullup_label)
+        abort_detect()
         return
     else
         if verdict == interlaced_tff then
@@ -159,9 +183,14 @@ local function start_detect()
         return
     end
 
+    -- Snapshot only once per file: a second Ctrl+D after a verdict
+    -- must not save the verdict-imposed value as the "original".
+    if previous_deinterlace == nil then previous_deinterlace = mp.get_property("deinterlace") end
     mp.set_property("deinterlace","no")
     del_filter_if_present(pullup_label)
     del_filter_if_present(dominance_label)
+    del_filter_if_present(detect_label)
+    del_filter_if_present(ivtc_detect_label)
 
     -- insert the detection filters
     if not (add_vf(detect_label, 'idet') and
@@ -169,6 +198,7 @@ local function start_detect()
             add_vf(pullup_label, 'lavfi-pullup') and
             add_vf(ivtc_detect_label, 'idet')) then
         mp.msg.error("failed to insert detection filters")
+        abort_detect()
         return
     end
 
@@ -177,3 +207,14 @@ local function start_detect()
 end
 
 mp.add_key_binding("ctrl+d", script_name, start_detect)
+
+-- A verdict (pullup / deinterlace=yes) is for THIS file only, and a
+-- pending detection must not judge the next file with this file's
+-- frames: reset everything when the file ends.
+mp.register_event("end-file", function()
+    if timer then
+        pcall(function() timer:kill() end)
+        timer = nil
+    end
+    abort_detect()
+end)
